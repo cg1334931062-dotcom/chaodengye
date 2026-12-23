@@ -1,12 +1,13 @@
-// 浏览器冒烟测试：像玩家一样随机点按，查界面报错和卡住。需要 playwright。node test/browser.js 局数 截图目录
+// 浏览器冒烟测试：像玩家一样随机点按，查界面报错和卡住。需要 playwright。node test/browser.js 局数 截图目录 [角色id…]（写了角色就只选其开局）
 const {chromium} = require('playwright'), path = require('path'); const url = 'file://' + path.resolve(__dirname, '../index.html');
+require('../js/engine.js'); const ids = require('../js/heroes.js').HERO_IDS;
 (async () => {
-  const N = +process.argv[2] || 6, dir = process.argv[3]; const br = await chromium.launch(); let bad = 0; const tot = {};
+  const N = +process.argv[2] || 6, only = process.argv.slice(4).map(x => ids.indexOf(x)), who = i => only.length ? only[i % only.length] : i * 7 % ids.length, dir = process.argv[3]; const br = await chromium.launch(); let bad = 0; const tot = {};
   const one = async i => {
     const mob = i % 3 === 2, pg = await br.newPage({viewport: mob ? {width: 390, height: 780} : i % 3 ? {width: 1280, height: 720} : {width: 1440, height: 900}}); const errs = [];
     pg.on('pageerror', e => errs.push(e.stack)); pg.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await pg.addInitScript(() => { const s = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => s(f, (ms || 0) / 60, ...a); });
-    await pg.goto(url); if (dir && i < 3) await pg.screenshot({path: `${dir}/home${i}.png`}); if (i % 2) await pg.click('#optN [data-v="5"]'); await pg.click('#btnPick'); await pg.click(`#heroes button:nth-child(${i % 20 + 1})`); if (dir && i < 3) await pg.screenshot({path: `${dir}/pick${i}.png`});
+    await pg.goto(url); if (dir && i < 3) await pg.screenshot({path: `${dir}/home${i}.png`}); if (i % 2) await pg.click('#optN [data-v="5"]'); await pg.click('#btnPick'); await pg.click(`#heroes button:nth-child(${who(i) + 1})`); if (dir && i < 3) await pg.screenshot({path: `${dir}/pick${i}.png`});
     await pg.click('#heroInfo .go'); if (dir && i < 3) await pg.screenshot({path: `${dir}/role${i}.png`}); await pg.click('#goo');
     const r = await pg.evaluate(async () => { const zz = ms => new Promise(r => setTimeout(r, ms * 60)), rnd = a => a[Math.random() * a.length | 0], q = s => [...document.querySelectorAll(s)]; let idle = 0, n = 0, trays = 0;
       while (idle < 400) { await zz(1); const g = window.__G; if (g.over && document.getElementById('r3')) return {done: g.over.why, n, trays}; const before = document.getElementById('game').innerText + document.getElementById('sheet').innerText.length + g.logs.length;

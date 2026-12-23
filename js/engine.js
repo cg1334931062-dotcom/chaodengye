@@ -84,6 +84,7 @@ const SPEAR = {id: 'spear', n: '并蒂枪', tag: '装备', d: CD.KINDS.spear.d, 
   ai(G, p) { if (p.hand.some(c => G.kind(p, c) === 'hit')) return null; const l = G.cheap(p, p.hand).filter(c => G.val(p, c) < 4.5).slice(0, 2), t = G.foes(p, G.others(p).filter(t => G.can(p, t) && G.inR(p, t)))[0]; return t && l.length === 2 && {score: 47, cards: l, targets: [t]}; }}};
 const num = (x, ...a) => typeof x === 'function' ? x(...a) : x;
 
+const isCard = x => !!x && x.id !== undefined && x.h > 0 && !!CD.KINDS[x.k];
 class Game {
   /* o: {roles:[...], heroes:[id...], seed, human:座位或 -1, io:{ask,ev}} */
   constructor(o) {
@@ -162,6 +163,9 @@ class Game {
   eqs(p) { return Object.values(p.eq).filter(Boolean); }
   cards(p) { return p.hand.concat(this.eqs(p)); }
   zone(p) { return this.cards(p).concat(p.judge.map(j => j.c)); }
+  /* 技能放在角色身上的牌：p.v（自己的技能）和 p.m（别人放的）里的牌、牌数组、{c: 牌} 都算，新技能不用另外登记 */
+  piles(p) { return [p.m, p.v].flatMap(b => Object.values(b).flat().map(x => isCard(x) ? x : isCard(x?.c) ? x.c : null).filter(Boolean)); }
+  clearPiles(p) { this.disc.push(...this.piles(p)); for (const b of [p.m, p.v]) for (const k in b) if (Array.isArray(b[k]) ? b[k].some(x => isCard(x) || isCard(x?.c)) : isCard(b[k]) || isCard(b[k]?.c)) b[k] = null; }
   actives(p) { return p.eq.w?.k === 'spear' ? p.sk.concat(SPEAR) : p.sk; }
   can(p, t) { return !p.t.only || p.t.only.includes(t); }
 
@@ -222,9 +226,7 @@ class Game {
     t.alive = false; t.shown = true; t.hp = 0; if (src && src !== t) src.kills++;
     this.log(`${this.nm(t)}出局，身份是${CD.ROLES[t.role].n}`, 'die');
     const cs = this.zone(t); t.hand = []; t.eq = {w: null, a: null, p: null, m: null}; t.judge = []; t.link = false; this.disc.push(...cs);
-    for (const k of ['joy', 'king', 'tideCards']) if (t.m[k]) { this.disc.push(...t.m[k]); t.m[k] = null; } for (const k of ['needle', 'rewind']) if (t.m[k]) { this.disc.push(t.m[k].c); t.m[k] = null; } if (t.m.scrap) { this.disc.push(t.m.scrap); t.m.scrap = null; }
-    for (const k of ['mir', 'yin', 'heart']) if (t.v[k]) { this.disc.push(...t.v[k]); t.v[k] = []; }
-    
+    this.clearPiles(t);
     await this.ev('die', {p: t, src}); this.check(); if (this.over) return;
     if (src?.alive && src !== t) {
       if (t.role === 'snuff') { this.log(`${this.nm(src)}击倒熄灯客，摸三张牌`); await this.draw(src, 3, true); }

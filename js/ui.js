@@ -39,15 +39,15 @@ const show = id => { document.body.classList.toggle('play', id !== 'home'); for 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- 首页与选角色 ---------- */
-$('scene').innerHTML = ART.scene(); ART.load([...HERO_IDS.map(id => 'h-' + id), ...Object.keys(KINDS).map(k => 'c-' + k), 'back', ...Object.keys(ROLES).concat('leave', 'win', 'lose').map(k => 'r-' + k)]);
+$('scene').innerHTML = ART.scene(); ART.load([...Object.keys(KINDS).map(k => 'c-' + k), 'back', ...Object.keys(ROLES).concat('leave', 'win', 'lose').map(k => 'r-' + k)]);
 function home() {
   show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').textContent = n ? `已玩 ${n} 局，胜 ${w} 局` : '第一次玩？先看两分钟玩法说明。';
   for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); }; }
 }
-function pick() { ART.load(HERO_IDS.map(id => 'f-' + id));
+function pick() {
   show('pick'); if (!HEROES[opt.hero]) opt.hero = 'axu';
   $('heroes').innerHTML = HERO_IDS.map(id => `<button class="hero ${id === opt.hero ? 'on' : ''}" data-id="${id}" aria-label="${HEROES[id].n}" style="--f:${FAC[HEROES[id].fac]}">${ART.portrait(id)}${faceHTML(HEROES[id])}</button>`).join('');
-  for (const b of $('heroes').children) b.onclick = () => { opt.hero = b.dataset.id; for (const x of $('heroes').children) x.classList.toggle('on', x === b); info(); SND.fx('pick'); };
+  for (const b of $('heroes').children) b.onpointerenter = () => ART.load(['f-' + b.dataset.id]), b.onclick = () => { opt.hero = b.dataset.id; for (const x of $('heroes').children) x.classList.toggle('on', x === b); info(); SND.fx('pick'); };
   info();
 }
 function info() { const h = HEROES[opt.hero]; $('heroInfo').innerHTML = `<div class="scr">${heroCard(h)}</div>` + '<button class="go">就选这位</button>'; $('heroInfo').firstChild.scrollTop = 0; justify(); $('heroInfo').lastChild.onclick = () => start(opt.hero); store.set('opt', opt); }
@@ -98,8 +98,11 @@ function cards() {
   modal(head('牌面一览', tabs('ct', Object.entries(TYPE), 'b')) + '<div id="cp" class="klist"></div>', 'doc');
   const go = t => { $('cp').innerHTML = Object.entries(KINDS).filter(([, v]) => v.type === t).map(([k, v]) => `<div>${ART.icon(k)}<p><b>${v.n}</b>${v.slot ? `<em>${CD.SLOTS[v.slot]}</em>` : ''}<br>${v.d}</p></div>`).join(''); $('sheet').parentNode.scrollTop = 0; }; bindTabs('ct', go); go('b');
 }
+/* 别人放在这名角色身上的标记，说法写在 heroes.js 的 mark() 里 */
+const marks = p => Object.entries(CD.MARKS).filter(([k]) => Array.isArray(p.m[k]) ? p.m[k].length : p.m[k]);
 function status(p) {
-  const st = []; if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[j.c.k].n}】`).join('')); if (p.link) st.push('横置'); if (p.stun) st.push('已翻面，跳过下个回合'); if (p.m.needle) st.push(`有一张${SUITS[p.m.needle.c.s]}花色的“弹”`); if (p.m.moon) st.push(`${p.m.moon} 枚“月”`); if (p.m.scrap) st.push('有“塔”'); if (p.m.tideCards?.length) st.push('有“潮”'); if (p.m.king?.length) st.push(`${p.m.king.length} 张“霸王”`); if (p.m.joy) st.push('“忘忧”：' + p.m.joy.map(c => G.cn(c)).join('、')); if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');
+  const st = []; if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[j.c.k].n}】`).join('')); if (p.link) st.push('横置'); if (p.stun) st.push('已翻面，跳过下个回合'); for (const [k, M] of marks(p)) st.push(M.say(p.m[k]));
+  if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');
   return st;
 }
 function detail(p) {
@@ -123,7 +126,7 @@ function start(heroId) {
   SND.init(); const n = opt.n, sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   let roles = sh(CD.SETUPS[n].slice()); if (opt.role) { const i = roles.indexOf(opt.role); [roles[0], roles[i]] = [roles[i], roles[0]]; }
   const heroes = [heroId, ...sh(HERO_IDS.filter(x => x !== heroId)).slice(0, n - 1)];
-  const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; mute = 0; window.__G = g;
+  ART.load(heroes.map(id => 'h-' + id)); const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; mute = 0; window.__G = g;
   g.io = {ask: (p, r) => g === G ? ask(p, r) : (r.none ?? null), ev: e => g === G ? onEv(e) : null, log: (s, c) => { if (g !== G) return; feed.push([s, c]); if (feed.length > 5) feed.shift(); }};
   show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; $('hand').innerHTML = ''; now = base = null; arrows = new Map(); cardEl = new Map(); from = null;
   $('seats').innerHTML = ''; $('me').innerHTML = ''; seats = g.ps.map((p, i) => { const el = document.createElement('div'); el.className = 'seat'; el.dataset.p = i; el.style.setProperty('--f', FAC[p.h.fac]); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', p.n);
@@ -318,9 +321,9 @@ function pips(el, p) {
 /* 头像右上角：红色是会影响行动的状态，全部显示；灰色是技能标记，最多两个，其余点开看 */
 function tags(p) {
   if (!p.alive) return ''; const bad = [], mk = [], S = p.m;
-  for (const j of p.judge) bad.push(KINDS[j.c.k].n); if (p.stun) bad.push('翻面'); if (p.link) bad.push('连缆'); if (S.needle) bad.push(`弹${SUITS[S.needle.c.s]}`);
+  for (const j of p.judge) bad.push(KINDS[j.c.k].n); if (p.stun) bad.push('翻面'); if (p.link) bad.push('连缆'); for (const [k, M] of marks(p)) if (M.bad) bad.push(M.tag(S[k]));
   for (const k of p.sk) { const b = k.badge && k.badge(p); if (b) mk.push(`${b[0]} ${b[1]}`); }
-  if (S.moon) mk.push(`月 ${S.moon}`); if (S.king?.length) mk.push(`霸王 ${S.king.length}`); if (S.tideCards?.length) mk.push('潮'); if (S.rewind) mk.push('时波'); if (S.scrap) mk.push('塔');
+  for (const [k, M] of marks(p)) if (!M.bad && M.tag) mk.push(M.tag(S[k]));
   const more = mk.length > 2 ? mk.length - 1 : 0; return bad.map(x => `<span class="bad">${x}</span>`).join('') + (more ? mk.slice(0, 1) : mk).map(x => `<span>${x}</span>`).join('') + (more ? `<span>+${more}</span>` : '');
 }
 function render() {

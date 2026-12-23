@@ -1,4 +1,4 @@
-/* 二十名角色与技能。技能对象：文字 + 引擎钩子 + act（主动技：选牌、选目标、执行、电脑打法） */
+/* 角色与技能，写法见 docs/技能钩子.md。技能对象：文字 + 引擎钩子 + act（主动技：选牌、选目标、执行、电脑打法） */
 (function (root) {
 'use strict';
 const CD = root.CD, red = CD.red, SUITS = CD.SUITS, KINDS = CD.KINDS;
@@ -8,6 +8,15 @@ const near = (G, p) => G.others(p).filter(t => G.can(p, t) && G.inR(p, t)), any 
 const H = {};
 /* fac 职业，no 编号，t 称号 */
 const add = (id, n, t, fac, no, hp, line, skills, x = {}) => { H[id] = {id, n, title: t, fac, no, hp, line, skills, ...x}; };
+/* 放在别人身上的标记（p.m.名字）怎么显示：tag 头像角标，say 状态说明，bad 表示会妨碍对方（红色） */
+const M = CD.MARKS = {}, mark = (k, o) => { M[k] = o; };
+mark('needle', {bad: true, tag: v => '弹' + SUITS[v.c.s], say: v => `有一张${SUITS[v.c.s]}花色的“弹”`});
+mark('moon', {tag: v => '月 ' + v, say: v => `${v} 枚“月”`});
+mark('king', {tag: v => '霸王 ' + v.length, say: v => `${v.length} 张“霸王”`});
+mark('tideCards', {tag: () => '潮', say: () => '有“潮”'});
+mark('rewind', {tag: () => '时波', say: () => '有“时波”'});
+mark('scrap', {tag: () => '塔', say: () => '有“塔”'});
+mark('joy', {say: v => '“忘忧”：' + v.map(c => `【${KINDS[c.k].n}】${SUITS[c.s]}${CD.rank(c.h)}`).join('、')});
 
 add('axu', '阿絮', '巷口风筝匠', '法', '003', 3, '线在我手里，风在天上。', [
   {id: 'wind', n: '微笑', tag: '锁定技', d: '锁定技，当你造成或受到伤害后，你获得1枚“风”（至多2枚）。其他角色计算与你的距离+X（X为“风”数）。回合开始时，你移去所有“风”。',
