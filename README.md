@@ -1,0 +1,11 @@
+# 潮灯夜
+
+原创单人身份卡牌游戏，在浏览器里和电脑对战。没有依赖，也不需要构建：打开 `index.html` 就能玩。
+
+- `js/engine.js` 规则引擎和电脑的判断；`js/heroes.js` 十五名角色的技能
+- `js/art.js` 代码画的立绘、牌面和场景；`js/audio.js` 实时合成的音乐和音效；`js/ui.js` 界面
+- `node test/sim.js 3000 8`：电脑自对局，检查牌数守恒并统计胜率（第二个参数是人数，8 或 5）
+- `node test/browser.js 15`：用 Playwright 随机点按整局，查界面报错
+- 改了文字后运行 `sh build-font.sh 字体.ttf` 重新裁字
+
+标题字体裁自[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)，按 SIL OFL 1.1 使用，协议见 `font/OFL.txt`。

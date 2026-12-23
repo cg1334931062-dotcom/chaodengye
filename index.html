@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>潮灯夜</title>
+<meta name="claude:search" content="单人身份推理卡牌游戏。玩家和电脑扮演港口夜市里的十五名角色之一，用突袭、闪身、暖汤等牌攻防，隐藏身份，在天亮前守住或熄灭长灯。剪纸风夜港画面。">
+<meta name="description" content="原创单人身份卡牌游戏：你和电脑对手在一夜之间争夺一盏长灯。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 8q24 0 24 22T32 54 8 30 32 8z' fill='%23e2572f'/%3E%3Cpath d='M23 4h18v7H23zM23 51h18v7H23z' fill='%23e3b34d'/%3E%3Ccircle cx='32' cy='30' r='9' fill='%23ffe59a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="sky"><div class="night"></div><div class="dawn"></div><div id="scene"></div></div>
+
+<main id="home" class="screen">
+  <div class="title"><h1>潮灯夜</h1><p>港口只有一盏长灯。有人要守住它，有人要它熄灭，还有人在等天亮。</p></div>
+  <div class="menu">
+    <div class="opt"><span>人数</span><div class="seg" id="optN"><button data-v="8">八人局</button><button data-v="5">五人局</button></div></div>
+    <div class="opt"><span>身份</span><div class="seg" id="optR"><button data-v="">随机</button><button data-v="keeper">掌灯人</button><button data-v="guard">护灯使</button><button data-v="snuff">熄灯客</button><button data-v="loner">独行者</button></div></div>
+    <button class="go" id="btnPick">开始一局</button>
+    <div class="links"><button id="btnRules">玩法说明</button><button id="btnCards">牌面一览</button></div>
+    <p class="rec" id="rec"></p>
+  </div>
+</main>
+
+<main id="pick" class="screen" hidden>
+  <header><button id="btnBack">返回</button><h2>选一名角色</h2><button id="btnRand">随机</button></header>
+  <div class="pickbody"><div id="heroes"></div><aside id="heroInfo"></aside></div>
+</main>
+
+<main id="game" class="screen" hidden>
+  <header class="bar"><button id="btnQuit">离开</button><div id="clock" aria-live="polite"></div><span class="sp"></span>
+    <button id="btnSpeed"></button><button id="btnSound"></button><button id="btnAuto">托管</button><button id="btnLog">记录</button><button id="btnHelp">玩法</button></header>
+  <section id="arena"><svg id="lines" aria-hidden="true"></svg><div id="seats"></div><div id="stage"><div id="played"></div><div id="feed" aria-live="polite"></div></div></section>
+  <section id="mine"><div id="me"></div>
+    <div id="ctl"><div id="prompt"><p id="ask"></p><div id="btns"></div></div><div id="skills"></div><div id="hand"></div></div></section>
+</main>
+<div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><div id="sheet"></div></div></div>
+<script src="js/engine.js"></script><script src="js/heroes.js"></script><script src="js/art.js"></script><script src="js/audio.js"></script><script src="js/ui.js"></script>
+</body>
+</html>

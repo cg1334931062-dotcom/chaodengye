@@ -1,0 +1,20 @@
+// 浏览器冒烟测试：像玩家一样随机点按，查界面报错和卡住。需要 playwright。node test/browser.js 局数 截图目录
+const {chromium} = require('playwright'), path = require('path'); const url = 'file://' + path.resolve(__dirname, '../index.html');
+(async () => {
+  const N = +process.argv[2] || 6, dir = process.argv[3]; const br = await chromium.launch(); let bad = 0; const tot = {};
+  const one = async i => {
+    const mob = i % 3 === 2, pg = await br.newPage({viewport: mob ? {width: 390, height: 780} : i % 3 ? {width: 1280, height: 720} : {width: 1440, height: 900}}); const errs = [];
+    pg.on('pageerror', e => errs.push(e.stack)); pg.on('console', m => m.type() === 'error' && errs.push(m.text()));
+    await pg.addInitScript(() => { const s = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => s(f, (ms || 0) / 60, ...a); });
+    await pg.goto(url); if (dir && i < 3) await pg.screenshot({path: `${dir}/home${i}.png`}); if (i % 2) await pg.click('#optN [data-v="5"]'); await pg.click('#btnPick'); await pg.click(`#heroes button:nth-child(${i % 15 + 1})`); if (dir && i < 3) await pg.screenshot({path: `${dir}/pick${i}.png`});
+    await pg.click('#heroInfo .go'); if (dir && i < 3) await pg.screenshot({path: `${dir}/role${i}.png`}); await pg.click('#goo');
+    const r = await pg.evaluate(async () => { const zz = ms => new Promise(r => setTimeout(r, ms * 60)), rnd = a => a[Math.random() * a.length | 0], q = s => [...document.querySelectorAll(s)]; let idle = 0, n = 0, trays = 0;
+      while (idle < 400) { await zz(1); const g = window.__G; if (g.over && document.getElementById('r3')) return {done: g.over.why, n, trays}; const before = document.getElementById('game').innerText + document.getElementById('sheet').innerText.length + g.logs.length;
+        if (!document.getElementById('modal').hidden) { const c = q('.tray .card'); if (c.length) { trays++; rnd(c).click(); const y = document.getElementById('ty'); if (y && !y.disabled) y.click(); } else { const x = document.querySelector('#sheet [data-x]'); if (x) x.click(); } }
+        else { const ok = q('#btns button:not(:disabled)'), cs = q('#hand .card:not(.no)'), ts = q('.seat.can:not(.sel)'), sk = q('#skills .use:not(.on)'); const o = q('#btns .ok:not(:disabled)'); 
+          if (o.length && Math.random() < .7) o[0].click(); else if (ts.length && Math.random() < .8) rnd(ts).click(); else if (sk.length && Math.random() < .3) rnd(sk).click(); else if (cs.length && Math.random() < .85) rnd(cs).click(); else if (ok.length) rnd(ok).click(); }
+        n++; idle = before === document.getElementById('game').innerText + document.getElementById('sheet').innerText.length + window.__G.logs.length ? idle + 1 : 0; }
+      return {stuck: document.getElementById('ask').innerText, last: window.__G.logs.slice(-4).map(x => x.s), modal: document.getElementById('sheet').innerText.slice(0, 200)}; });
+    if (dir && i < 3) await pg.screenshot({path: `${dir}/end${i}.png`}); if (r.stuck !== undefined || errs.length) { bad++; console.log('第', i, '局', r, errs.slice(0, 3)); } else tot[r.done] = (tot[r.done] || 0) + 1; await pg.close(); };
+  for (let i = 0; i < N; i += 5) await Promise.all(Array.from({length: Math.min(5, N - i)}, (_, j) => one(i + j))); console.log('通过', N - bad, '/', N, tot); await br.close(); process.exit(bad ? 1 : 0);
+})();
