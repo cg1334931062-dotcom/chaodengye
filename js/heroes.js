@@ -240,7 +240,17 @@ add('niudun', '牛敦', '炉火铁匠', '战', '051', 4, '烫手的活，才叫�
     async heatUp(G, p) { if (!p.v.heat) return; p.v.heat--; await G.skill(p, '正义', '移去 1 枚“热”'); await G.heal(p, 1); }, async onHitUse(G, p) { await this.heatUp(G, p); return 0; }, async aimed(G, p) { await this.heatUp(G, p); }, badge: p => p.v.heat ? ['热', p.v.heat] : null}
 ]);
 
-for (const id of ['axu', 'ali', 'xiaying', 'shenxian', 'luoqi', 'baidu', 'fangyuan', 'songxiao', 'ruanxiang']) H[id].sex = 'f';
+add('bixiang', '毕响', '车队鞭手', '射', '006', 4, '别吵，让我响完！', [
+  {id: 'flare', n: '炽热', tag: '蓄力技', d: '蓄力技（0/3），你每造成1点伤害，获得1点蓄力值。每名角色的回合开始时，你可以消耗3点蓄力值，摸三张牌。',
+    onDeal(G, p, t, n) { p.v.flare = Math.min(3, (p.v.flare || 0) + n); }, badge: p => ['蓄力', p.v.flare || 0],
+    async seePrep(G, p, q) { if ((p.v.flare || 0) < 3 || !await G.yes(p, `「炽热」：消耗 3 点蓄力值，摸三张牌？（${q === p ? '你' : q.n}的回合开始）`, () => true)) return; p.v.flare -= 3; await G.skill(p, '炽热', '消耗 3 点蓄力值'); await G.draw(p, 3); }},
+  {id: 'volley', n: '飞炮', tag: '触发', d: '当其他角色于你的回合外受到伤害后，若伤害来源不为你，你可以对其使用一张无距离限制的【突袭】。',
+    async seeDamage(G, p, t, src) { if (t === p || src === p || G.cur === p || !t.alive || !G.can(p, t)) return;
+      const c = await G.respond(p, `「飞炮」：${t.n}受到伤害，对其使用一张【突袭】？`, c => G.kind(p, c) === 'hit', l => { const a = t.eq.a?.k, ok = l.filter(c => p.eq.w?.k === 'blade' || !(a === 'cape' && !c.nat && p.eq.w?.k !== 'fan' || a === 'wood' && !red(c))); return G.att(p, t) >= .8 && ok.length ? G.cheap(p, ok)[0] : null; });
+      if (c && t.alive) { await G.skill(p, '飞炮', '', [t]); await G.use(p, c, [t], {as: 'hit', free: true}); } }}
+]);
+
+for (const id of ['axu', 'ali', 'xiaying', 'shenxian', 'luoqi', 'baidu', 'fangyuan', 'songxiao', 'ruanxiang', 'guting']) H[id].sex = 'f';
 for (const id in H) H[id].sex = H[id].sex || 'm';
 CD.HEROES = H; CD.HERO_IDS = Object.keys(H).sort((a, b) => H[a].no - H[b].no);
 CD.FAC = {法: '#3a72d8', 刺: '#8a4fd6', 战: '#c8432a', 射: '#c98a14', 辅: '#23936a', 坦: '#64727c'};

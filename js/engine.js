@@ -390,7 +390,7 @@ class Game {
   async turn(p) {
     this.cur = p; this.ph = ''; this.turnNo++; for (const q of this.ps) q.t = {}; this.log(`—— ${p.n}的回合 ——`, 'turn'); await this.ev('turn', {p});
     if (p.stun) { p.stun = false; this.log(`${this.nm(p)}翻回正面，跳过这个回合`); await this.ev('mark', {p}); return; }
-    await this.each(p, 'prep'); if (!p.alive || this.over) return; let skip = false;
+    await this.each(p, 'prep'); await this.all('seePrep', p); if (!p.alive || this.over) return; let skip = false;
     let noDraw = false;
     this.ph = 'judge'; if (!this.any(p, 'noJudge')) for (const j of p.judge.slice().reverse()) { // 判定阶段：后放的先判
       if (!p.alive || this.over) return; const c = j.c, i = p.judge.indexOf(j); if (i < 0) continue; p.judge.splice(i, 1); const off = await this.nullified(p, p, c.k, true); let away = true;
