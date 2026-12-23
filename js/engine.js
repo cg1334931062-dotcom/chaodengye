@@ -62,7 +62,7 @@ CD.SETUPS = {
 /* 花色 0 ♥ 1 ♦ 2 ♠ 3 ♣；每种牌按花色分布发牌，点数 1 到 13 轮转 */
 const COUNT = {hit: [30, '233322331133'], hitF: [5, '01101'], hitT: [9, '232323232'], dodge: [24, '011011'], soup: [12, '00000001'], edge: [5, '23213'], dig: [4, '0'], snatch: [5, '22112'], toss: [6, '222303'], duel: [3, '231'], blaze: [3, '001'], borrow: [2, '3'],
   market: [2, '0'], lantern: [1, '0'], din: [3, '223'], tide: [1, '0'], cable: [6, '233332'], clear: [7, '2310233'], fog: [3, '203'], famine: [2, '23'], storm: [2, '20'],
-  box: [2, '31'], twin: [1, '2'], blade: [1, '2'], frost: [1, '2'], maul: [1, '2'], sabre: [1, '2'], spear: [1, '2'], axe: [1, '1'], trident: [1, '1'], fan: [1, '1'], bow: [1, '0'], mirror: [2, '23'], wood: [2, '32'], cape: [2, '23'], robe: [1, '3'], bell: [4, '2301'], boots: [3, '201']};
+  box: [2, '31'], twin: [1, '2'], blade: [1, '2'], frost: [1, '2'], maul: [1, '2'], sabre: [1, '2'], spear: [1, '2'], axe: [1, '1'], trident: [1, '1'], fan: [1, '1'], bow: [1, '0'], mirror: [2, '23'], wood: [1, '3'], cape: [2, '23'], robe: [1, '3'], bell: [4, '2301'], boots: [3, '201']};
 CD.makeDeck = function () {
   const d = []; let id = 0, h = 0;
   for (const k in COUNT) { const [n, bag] = COUNT[k]; for (let i = 0; i < n; i++) { h = (h + 5) % 13; const c = {id: id++, k: k.slice(0, 3) === 'hit' ? 'hit' : k, s: +bag[i % bag.length], h: h + 1}; if (k === 'hitF' || k === 'hitT') c.nat = k[3]; d.push(c); } }
