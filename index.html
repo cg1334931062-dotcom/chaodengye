@@ -29,9 +29,9 @@
 </main>
 
 <main id="game" class="screen" hidden>
-  <header class="bar"><button id="btnQuit">离开</button><div id="clock"></div><div id="phase"></div>
+  <header class="bar"><button id="btnQuit">离开</button><div id="clock"></div><div id="phase" hidden><div id="who"></div><div id="steps"><span>判定</span><span>摸牌</span><span>出牌</span><span>弃牌</span></div></div>
     <button id="btnSpeed"></button><button id="btnSound"></button><button id="btnAuto">托管</button><button id="btnLog">记录</button><button id="btnHelp">玩法</button></header>
-  <svg id="lines" aria-hidden="true"></svg><div id="cursor" hidden></div><div id="banner" aria-live="polite" hidden></div>
+  <svg id="lines" aria-hidden="true"></svg><div id="cursor" hidden><b></b></div><div id="banner" aria-live="polite" hidden></div>
   <section id="arena"><div id="seats"></div><div id="stage"><div id="played"></div><div id="feed" aria-live="polite"></div></div></section>
   <section id="mine"><div id="me"></div>
     <div id="ctl"><div id="prompt"><p id="ask"></p><div id="btns"></div></div><div id="skills"></div><div id="hand"></div></div></section>
