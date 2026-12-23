@@ -8,5 +8,6 @@
 - `node test/rules.js`：逐条核对规则和技能
 - `node test/browser.js 15`：用 Playwright 随机点按整局，查界面报错
 - 改了文字后运行 `sh build-font.sh LXGWWenKai-Medium.ttf MaShanZheng-Regular.ttf` 重新裁字
+- 发布前运行 `sh stamp.sh`，给样式、脚本、字体地址加内容指纹，避免浏览器混用新旧文件
 
 字体裁自[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)和[马善政楷书](https://github.com/googlefonts/mashanzheng)，均按 SIL OFL 1.1 使用，协议见 `font/`。
