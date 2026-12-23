@@ -109,7 +109,7 @@ class Game {
     return req.ai ? req.ai() : (req.none ?? null);
   }
   yes(p, title, ai, d) { return this.ask(p, {t: 'yes', title, d, ai: () => !!num(ai), none: false}); }
-  respond(p, title, f, ai) { const list = p.hand.filter(f); return list.length ? this.ask(p, {t: 'cards', title, list, min: 1, max: 1, opt: true, ai: () => { const c = ai(list); return c ? [c] : []; }, none: []}).then(r => r && r[0] || null) : Promise.resolve(null); }
+  respond(p, title, f, ai, tag) { const list = p.hand.filter(f); return list.length ? this.ask(p, {t: 'cards', tag, title, list, min: 1, max: 1, opt: true, ai: () => { const c = ai(list); return c ? [c] : []; }, none: []}).then(r => r && r[0] || null) : Promise.resolve(null); }
   async chooseCards(p, o) { // o:{title,list,min,max,opt,ai}
     if (!o.list.length) return [];
     const min = Math.min(o.min ?? 1, o.list.length), max = Math.min(o.max ?? min, o.list.length);
@@ -179,7 +179,7 @@ class Game {
     const j = p.judge.findIndex(j => j.c === c); if (j >= 0) { p.judge.splice(j, 1); return c; }
     return null;
   }
-  async discard(p, cs) { cs = cs.filter(Boolean); if (!cs.length) return; for (const c of cs) { this.disc.push(c); await this.take(p, c); } if (p.alive && !this.inDiscard) await this.each(p, 'onDiscard', cs.length); this.log(`${this.nm(p)}弃掉 ${cs.map(c => this.cn(c)).join('、')}`); await this.ev('discard', {p, cs}); }
+  async discard(p, cs) { cs = cs.filter(Boolean); if (!cs.length) return; for (const c of cs) { this.disc.push(c); await this.take(p, c); } if (p.alive && !this.inDiscard) await this.each(p, 'onDiscard', cs.length); this.log(`${this.nm(p)}弃掉${cs.map(c => this.cn(c)).join('、')}`); await this.ev('discard', {p, cs}); }
   async flip(p, why) { const c = this.top() || {k: 'hit', s: 2, h: 6, id: -1}; if (c.id >= 0) this.disc.push(c); this.log(`${this.nm(p)}进行「${why}」判定：${this.cn(c)}`); await this.ev('flip', {p, c, why}); return c; }
   async steal(p, t, c) { await this.take(t, c); this.give(p, c); }
 
@@ -333,7 +333,7 @@ class Game {
           c => this.kind(q, c) === 'clear' || !!this.any(q, 'asClear', c), l => {
             const a = this.att(q, t), sev = {snatch: .55, toss: .45, duel: .45, blaze: .25, borrow: .3, tide: .4, din: .4, fog: .95, famine: .8, storm: .5, lantern: .3, dig: .2, market: .1, cable: .1}[k] || .3;
             let w = bad ? (a < -.7 ? sev + (t.hp <= 1 && /tide|din|duel|blaze/.test(k) ? .5 : 0) : 0) : (a > .7 ? sev : 0); if (!on) w = (bad ? a > .7 : a < -.7) ? .6 : 0; if (q === src && src !== t && on) w = 0;
-            return this.R() < w ? this.cheap(q, l)[0] : null; });
+            return this.R() < w ? this.cheap(q, l)[0] : null; }, 'clear');
         if (c) { hit = [q, c]; break; } }
       if (!hit) break; const [q, c] = hit; await this.take(q, c); if (this.any(q, 'asClear', c) && c.k !== 'clear') q.r.usedClear = 1;
       await this.played(q, c, 'clear', [], true); await this.settle(q, c); if (bad === on) this.help(q, t, .5); else this.harm(q, t, .3); on = !on; }

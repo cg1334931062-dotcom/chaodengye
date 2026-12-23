@@ -4,17 +4,17 @@ const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, n
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
 const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true, hero: 'axu'}); SND.set(opt.sound); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
-let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {};
+let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {}, mute = 0;
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : '';
 const RCOL = {keeper: '#a97a18', guard: '#2f8a69', snuff: '#b23a22', loner: '#6a5796'};
-const cardHTML = (c, x = '', tag = 'div', at = '') => `<${tag} class="card ${KINDS[c.k].type} ${x}" ${at}><span class="c1 s${c.s}"><b>${CD.rank(c.h)}</b><i>${SUITS[c.s]}</i></span>${natIcon(c)}${ART.icon(c.k)}<span class="cn">${KINDS[c.k].n}</span></${tag}>`;
+const cardHTML = (c, x = '', tag = 'div', at = '') => `<${tag} class="card ${KINDS[c.k].type} ${x}" data-k="${c.k}" ${at}><span class="c1 s${c.s}"><b>${CD.rank(c.h)}</b><i>${SUITS[c.s]}</i></span>${natIcon(c)}${ART.icon(c.k)}<span class="cn">${KINDS[c.k].n}</span></${tag}>`;
 /* 角色牌：职业字与体力在左上，称号和名字竖排，下方半透明技能框 */
 const GEM = 'M13 6a5 5 0 1 0-6.5 4.8Q5.5 13 2 14.5 11 14 13 6z';
 const gems = h => `<span class="gems">${Array.from({length: h.max || h.hp}, (_, i) => `<svg viewBox="0 0 15 16" class="${i < h.hp ? '' : 'off'}"><path d="${GEM}"/></svg>`).join('')}</span>`;
 const faceHTML = h => `<span class="fac">${h.fac}</span>${gems(h)}<span class="side"><i>${h.title}</i><b>${h.n}</b></span>`;
 /* 技能文字：技能类别和分支名加粗，选项各占一行 */
 const skHTML = d => d.split('\n').map(t => `<p${/^[①②③]/.test(t) ? ' class="op"' : ''}>${t.replace(/^(锁定技|限定技|使命技|转换技|蓄力技(（\d\/\d）)?)|成功：|失败：|弦月：|赤月：/g, '<strong>$&</strong>').replace(/【.+?】|〖.+?〗/g, '<span class="nb">$&</span>')}</p>`).join('');
-const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12 + 12 * (s.d.split('\n').length - 1), 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.portrait(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
+const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12 + 12 * (s.d.split('\n').length - 1), 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
 /* 两端对齐：先让浏览器断行，再逐行撑满；行首行尾的全角标点让出半格，左右两边才是齐的 */
 function justify() {
   for (const p of document.querySelectorAll('.hcard .sk p:not(.set)')) {
@@ -35,7 +35,7 @@ function home() {
   show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').textContent = n ? `已玩 ${n} 局，胜 ${w} 局` : '第一次玩？先看两分钟玩法说明。';
   for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); }; }
 }
-function pick() {
+function pick() { ART.load(HERO_IDS.map(id => 'f-' + id));
   show('pick'); if (!HEROES[opt.hero]) opt.hero = 'axu';
   $('heroes').innerHTML = HERO_IDS.map(id => `<button class="hero ${id === opt.hero ? 'on' : ''}" data-id="${id}" aria-label="${HEROES[id].n}" style="--f:${FAC[HEROES[id].fac]}">${ART.portrait(id)}${faceHTML(HEROES[id])}</button>`).join('');
   for (const b of $('heroes').children) b.onclick = () => { opt.hero = b.dataset.id; for (const x of $('heroes').children) x.classList.toggle('on', x === b); info(); SND.fx('pick'); };
@@ -48,28 +48,50 @@ $('btnRules').onclick = rules; $('btnHelp').onclick = rules; $('btnCards').oncli
 
 /* ---------- 弹层 ---------- */
 let modalClose = null;
-function modal(html, cls = '', onClose) { $('sheet').innerHTML = html; $('sheet').parentNode.className = 'sheet ' + cls; $('sheet').parentNode.scrollTop = 0; $('modal').className = cls === 'tray' ? 'low' : ''; $('modal').hidden = false; modalClose = onClose === undefined ? close : onClose; const x = $('sheet').querySelector('[data-x]'); if (x) x.onclick = close; }
+function modal(html, cls = '', onClose) { tipHide(); $('sheet').innerHTML = html; $('sheet').parentNode.className = 'sheet ' + cls; $('sheet').parentNode.scrollTop = 0; $('modal').className = cls === 'tray' ? 'low' : ''; $('modal').hidden = false; modalClose = onClose === undefined ? close : onClose; for (const x of $('sheet').querySelectorAll('[data-x]')) x.onclick = close; }
 function close() { $('modal').hidden = true; modalClose = null; if (req) render(); }
 $('modal').onclick = e => { if (e.target === $('modal') && modalClose) modalClose(); };
 const X = '<div class="row"><button data-x>关闭</button></div>';
+const tabs = (id, list, on) => `<div class="tabs" id="${id}" role="tablist">${list.map(([k, n]) => `<button data-t="${k}" role="tab" aria-selected="${k === on}">${n}</button>`).join('')}</div>`;
+const bindTabs = (id, f) => { for (const b of $(id).children) b.onclick = () => { for (const x of $(id).children) x.setAttribute('aria-selected', x === b); f(b.dataset.t); }; };
+const head = (t, x = '') => `<header class="shd"><h2>${t}</h2><button data-x class="cls" aria-label="关闭">×</button>${x}</header>`;
+/* 玩法说明：分页，每页配图 */
 function rules() {
-  modal(`<h2>玩法说明</h2><p>八人局有 1 名掌灯人、2 名护灯使、4 名熄灯客、1 名独行者。只有掌灯人公开身份，由其先行动，体力和上限各多 1 点。其他人靠行动去猜。</p>
-  <h3>四种身份</h3><div class="roles">${Object.entries(ROLES).map(([k, r]) => `<div style="background:${RCOL[k]}"><b>${r.n}</b>${r.goal}</div>`).join('')}</div>
-  <h3>一个回合</h3><p>准备、判定、摸牌（两张）、出牌、弃牌（手牌弃到不超过当前体力）、结束，依次进行。【突袭】在一个回合里只能用一次。</p>
-  <h3>距离</h3><p>隔几个座位就是几点距离，两边取近的一边，出局的人不算。空手时攻击范围是 1，武器可以加长，信物会改变距离。轮到你时，每人头像上会标出距离。</p>
-  <h3>点数、花色与判定</h3><p>每张牌左上角是点数和花色。A 是 1 点，J、Q、K 是 11、12、13 点。♥、♦是红色，♠、♣是黑色。判定就是翻开牌堆顶的一张牌，看它的点数、花色或颜色。</p>
-  <h3>属性伤害</h3><p>火、雷【突袭】造成属性伤害。被【连缆】横置的角色受到属性伤害后，会重置并把同样的伤害传给其他横置的角色。</p>
-  <h3>护盾</h3><p>先于体力抵消伤害，头像上是浅蓝色标记，最多 5 点。</p>
-  <h3>濒死与奖惩</h3><p>体力归零时可以用【暖汤】救回，自己还可以用【姜酒】，否则出局并亮出身份。击倒熄灯客的人摸三张牌；掌灯人击倒护灯使，要弃掉所有手牌和装备。</p>
-  <h3>看懂画面</h3><p>金框跟着当前行动的人走，顶上写着进行到哪个阶段。箭头从出牌的人指向目标：红色是伤害或妨碍，绿色是帮助，金色是其他。白框是可以选的目标。头像右上角的红色标签会影响行动，灰色标签是技能标记。</p>
-  <h3>操作</h3><p>点牌，再点目标，然后按确定。点角色头像看完整角色牌。点头像左上角的圆标，可以记下你猜的身份。键盘回车是确定，Esc 是取消。</p>${X}`); }
+  const cnt = {}; for (const n of [8, 5]) for (const r of CD.SETUPS[n]) (cnt[r] ||= {})[n] = (cnt[r][n] || 0) + 1;
+  const face = (id, n, d, x = '') => `<div class="${x}"><span class="fc">${ART.face(id)}</span><b>${n}</b><em>${d}</em></div>`, ex = (k, s, h) => cardHTML({k, s, h}), row = (a, t, d) => `<div>${a}<p><b>${t}</b>${d}</p></div>`;
+  const arrow = t => `<svg class="to ${t}" viewBox="0 0 26 20"><path d="M1 7h13V1l11 9-11 9v-6H1z"/></svg>`;
+  const P = {
+    role: `<p class="lead">每人有一个身份，只有<b>掌灯人</b>公开。其他人是谁，要看他们帮谁、打谁。</p><div class="rl">${Object.entries(ROLES).map(([k, r]) => `<div style="--c:${RCOL[k]}"><span class="role ${k}">${r.c}</span><div><b>${r.n}</b><p>${r.goal}</p><em>八人局 ${cnt[k][8]} 名，五人局 ${cnt[k][5]} 名</em></div></div>`).join('')}</div><div class="nt"><p>掌灯人先行动，体力和上限各多 1 点。</p><p>击倒熄灯客的人摸三张牌。</p><p>掌灯人击倒护灯使，要弃掉所有手牌和装备。</p></div>`,
+    turn: `<p class="lead">轮到谁，谁就依次走完四步。顶部的进度条会标出走到哪一步。</p><ol class="stp">${[['判定', '身上有【困雾】【断炊】【滚雷】时，翻一张牌看结果。'], ['摸牌', '从牌堆摸两张牌。'], ['出牌', '牌可以一直出，但【突袭】每回合只能用一次。'], ['弃牌', '手牌最多留到和当前体力一样多，多的弃掉。']].map(([n, d]) => `<li><b>${n}</b><p>${rich(d)}</p></li>`).join('')}</ol><h3>体力归零怎么办</h3><div class="pl">${row(ART.icon('soup'), '暖汤', '自己或别人都能用它救人，回复 1 点体力。')}${row(ART.icon('edge'), '姜酒', '只能救自己。')}</div><p>没人救就出局，并亮出身份。</p>`,
+    dist: `<p class="lead">隔几个座位就是几点距离，两边取近的一边。出局的人不算。</p><div class="ds">${face('songxiao', '你', '起点', 'me')}${face('axu', '下家', '距离 1')}${face('wenbo', '隔一位', '距离 2')}${face('guting', '隔两位', '距离 3')}${face('niudun', '正对面', '距离 4')}</div><div class="pl">${row(ART.icon('bow'), '武器：打得更远', '空手的攻击范围是 1。【突袭】只能打到范围以内的人。')}${row(ART.icon('boots'), '快靴：离别人更近', '你到其他角色的距离减 1。')}${row(ART.icon('bell'), '雾铃：让别人更远', '其他角色到你的距离加 1。')}</div><p>轮到你时，每个头像右下角会标出“距几”。</p>`,
+    card: `<p class="lead">左上角是点数和花色。<b class="rd">♥ ♦ 是红色</b>，<b>♠ ♣ 是黑色</b>。A 是 1 点，J、Q、K 是 11、12、13 点。</p><div class="cs">${[['hit', 0, 7, '基本牌', '攻击、闪避、回复。用完就弃掉。'], ['tide', 1, 1, '锦囊牌', '效果各不相同，可以被【拨雾】抵消。'], ['fog', 2, 6, '延时锦囊牌', '先放在对方面前，到其判定时才生效。'], ['mirror', 3, 2, '装备牌', '放在自己面前，一直有效，直到被换掉或拆掉。']].map(([k, s, h, n, d]) => `<div>${ex(k, s, h)}<b>${n}</b><p>${rich(d)}</p></div>`).join('')}</div><h3>几个常见说法</h3><dl><dt>判定</dt><dd>翻开牌堆顶的一张牌，看它的点数、花色或颜色。</dd><dt>火、雷伤害</dt><dd>${rich('被【连缆】横置的角色受到后，会把同样的伤害传给其他横置的角色。')}</dd><dt>护盾</dt><dd>比体力先扣，头像上是浅蓝色标记，最多 5 点。</dd></dl>`,
+    view: `<div class="lg"><div>${arrow('harm')}<p><b>红色箭头</b>伤害或妨碍</p></div><div>${arrow('help')}<p><b>绿色箭头</b>帮助</p></div><div>${arrow('gold')}<p><b>金色箭头</b>其他效果</p></div><div><i class="bx g"></i><p><b>金框</b>正在行动的人</p></div><div><i class="bx w"></i><p><b>白框</b>可以选的目标</p></div><div><i class="bx r"></i><p><b>红框</b>正被攻击或妨碍</p></div><div><span class="tg bad">困雾</span><p><b>红色标签</b>会影响行动的状态</p></div><div><span class="tg">塔</span><p><b>灰色标签</b>技能留下的标记</p></div><div><span class="role"><i>?</i></span><p><b>圆标</b>身份，问号是还不知道</p></div></div>`,
+    op: `<dl><dt>出牌</dt><dd>点牌，再点目标，然后按确定。</dd><dt>看效果</dt><dd>鼠标停在牌、装备、技能或角色头像上，会弹出说明。手机上长按。</dd><dt>看完整角色牌</dt><dd>点角色头像。</dd><dt>记身份</dt><dd>点别人头像左上角的问号，可以记下你猜的身份。</dd><dt>不想每次都问拨雾</dt><dd>${rich('被问到要不要打出【拨雾】时，点“本轮不拨雾”，这一轮就不再问。想恢复，点技能旁的同名按钮。')}</dd><dt>键盘</dt><dd>回车是确定，Esc 是取消。</dd></dl>`
+  };
+  const L = [['role', '身份'], ['turn', '回合'], ['dist', '距离'], ['card', '牌'], ['view', '看懂画面'], ['op', '操作']];
+  modal(head('玩法说明', tabs('rt', L, 'role')) + '<div id="rp" class="rp"></div>', 'doc'); const go = k => { $('rp').innerHTML = P[k]; $('sheet').parentNode.scrollTop = 0; }; bindTabs('rt', go); go('role');
+}
+/* 对局记录：按轮、按回合分块，人名和牌一眼能认 */
+const LOGF = {all: () => true, me: l => l.s.includes(me.n), hot: l => /dmg|heal|die/.test(l.cls || '')};
+function logs() {
+  const MK = {dmg: '伤', heal: '回', sk: '技', die: '亡'};
+  modal(head('对局记录', tabs('lt', [['all', '全部'], ['me', '和我有关'], ['hot', '伤害与回复']], 'all')) + '<div id="lp" class="lp"></div>', 'doc');
+  const go = f => { let out = '', turn = null, rows = []; const flush = () => { if (rows.length) out += `<section class="${turn === me ? 'mine' : ''}">${turn ? `<h4><span class="fc" style="--f:${FAC[turn.h.fac]}">${ART.face(turn.h.id)}</span>${turn === me ? '你' : turn.n}的回合</h4>` : ''}<ul>${rows.join('')}</ul></section>`; rows = []; };
+    for (const l of G.logs) { if (l.cls === 'round') { flush(); turn = null; out += `<h3>${l.s}</h3>`; } else if (l.cls === 'turn') { flush(); turn = G.ps.find(p => l.s.includes(p.n)); } else if (LOGF[f](l)) rows.push(`<li class="l-${l.cls || ''}"><i>${MK[l.cls] || ''}</i><p>${rich(l.s, true)}</p></li>`); }
+    flush(); $('lp').innerHTML = out.replace(/<h3>[^<]*<\/h3>(?=<h3>)/g, '') || '<p>还没有记录。</p>'; $('sheet').parentNode.scrollTop = 1e6; };
+  bindTabs('lt', go); go('all');
+}
 function cards() { const g = (t, n) => `<h3>${n}</h3><div class="klist">${Object.entries(KINDS).filter(([, v]) => v.type === t).map(([k, v]) => `<div>${ART.icon(k)}<p><b>${v.n}</b><br>${v.d}</p></div>`).join('')}</div>`; modal(`<h2>牌面一览</h2>${g('b', '基本牌')}${g('t', '锦囊牌')}${g('d', '延时锦囊牌')}${g('e', '装备牌')}${X}`); }
+function status(p) {
+  const st = []; if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[j.c.k].n}】`).join('')); if (p.link) st.push('横置'); if (p.stun) st.push('已翻面，跳过下个回合'); if (p.m.needle) st.push(`有一张${SUITS[p.m.needle.c.s]}花色的“弹”`); if (p.m.moon) st.push(`${p.m.moon} 枚“月”`); if (p.m.scrap) st.push('有“塔”'); if (p.m.tideCards?.length) st.push('有“潮”'); if (p.m.king?.length) st.push(`${p.m.king.length} 张“霸王”`); if (p.m.joy) st.push('“忘忧”：' + p.m.joy.map(c => G.cn(c)).join('、')); if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');
+  return st;
+}
 function detail(p) {
   const e = G.eqs(p).map(c => `<p><b>${KINDS[c.k].n}</b>：${KINDS[c.k].d}</p>`).join('');
-  const st = []; if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[j.c.k].n}】`).join('')); if (p.link) st.push('横置'); if (p.stun) st.push('已翻面，跳过下个回合'); if (p.m.needle) st.push(`有一张${SUITS[p.m.needle.c.s]}花色的“弹”`); if (p.m.moon) st.push(`${p.m.moon} 枚“月”`); if (p.m.scrap) st.push('有“塔”'); if (p.m.tideCards?.length) st.push('有“潮”'); if (p.m.king?.length) st.push(`${p.m.king.length} 张“霸王”`); if (p.m.joy) st.push('“忘忧”：' + p.m.joy.map(c => G.cn(c)).join('、')); if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');
+  const st = status(p);
   const stash = p.sk.map(s => s.stash && s.stash(p)).filter(x => x && x[1]?.length && (x[2] || p === me));
   modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><h2>${p.n}</h2><p>体力 ${Math.max(0, p.hp)}/${p.max}，护盾 ${p.shield}，手牌 ${p.hand.length} 张。${p.sex === 'f' ? '女' : '男'}性。${p !== me && p.alive && me.alive ? `与你距离 ${G.dist(me, p)}，攻击范围 ${G.range(p)}。` : `攻击范围 ${G.range(p)}。`}</p>${e ? '<h3>装备</h3>' + e : ''}${st.length ? `<h3>状态</h3><p>${st.join('；')}</p>` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}${X}</div></div>`, 'wide'); justify(); }
-$('btnLog').onclick = () => { modal(`<h2>对局记录</h2><div class="logs"></div>${X}`); const d = $('sheet').querySelector('.logs'); for (const l of G.logs) { const p = document.createElement('p'); p.className = 'l-' + (l.cls || ''); p.textContent = l.s; d.append(p); } $('sheet').parentNode.scrollTop = 1e6; };
+$('btnLog').onclick = logs;
 $('btnQuit').onclick = () => { if (!G || G.over) { quit(); return; } modal(`<h2>离开这局？</h2><p>进度不会保留，也不计入战绩。</p><div class="row"><button data-x>继续玩</button><button class="ok" id="q1">离开</button></div>`); $('q1').onclick = quit; };
 function quit() { const r = req; if (G) { const g = G; G = null; g.over = g.over || {side: 'none', why: '离开'}; } req = null; $('modal').hidden = true; modalClose = null; if (r) r.resolve(r.none ?? null); home(); }
 const setBtns = () => { $('btnSpeed').textContent = SPEED[opt.speed][0]; $('btnSound').textContent = opt.sound ? '声音开' : '声音关'; $('btnAuto').className = auto ? 'on' : ''; $('btnAuto').setAttribute('aria-pressed', auto); };
@@ -83,11 +105,11 @@ function start(heroId) {
   SND.init(); const n = opt.n, sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   let roles = sh(CD.SETUPS[n].slice()); if (opt.role) { const i = roles.indexOf(opt.role); [roles[0], roles[i]] = [roles[i], roles[0]]; }
   const heroes = [heroId, ...sh(HERO_IDS.filter(x => x !== heroId)).slice(0, n - 1)];
-  const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; window.__G = g;
+  const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; mute = 0; window.__G = g;
   g.io = {ask: (p, r) => g === G ? ask(p, r) : (r.none ?? null), ev: e => g === G ? onEv(e) : null, log: (s, c) => { if (g !== G) return; feed.push([s, c]); if (feed.length > 5) feed.shift(); }};
   show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; $('hand').innerHTML = ''; now = base = null; arrows = new Map(); cardEl = new Map(); from = null;
-  $('seats').innerHTML = ''; $('me').innerHTML = ''; seats = g.ps.map((p, i) => { const el = document.createElement('div'); el.className = 'seat'; el.style.setProperty('--f', FAC[p.h.fac]); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', p.n);
-    el.innerHTML = `<div class="por">${ART.portrait(p.h.id)}</div><button class="role" aria-label="身份标记"></button><div class="tags"></div><div class="eqs"></div><div class="nm"><div class="n1"><b>${p.n}</b><span class="hc" title="手牌"></span></div><div class="n2"><span class="pips"></span><span class="far"></span></div></div>`;
+  $('seats').innerHTML = ''; $('me').innerHTML = ''; seats = g.ps.map((p, i) => { const el = document.createElement('div'); el.className = 'seat'; el.dataset.p = i; el.style.setProperty('--f', FAC[p.h.fac]); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', p.n);
+    el.innerHTML = `<div class="por">${ART.portrait(p.h.id)}</div><button class="role" aria-label="身份标记"></button><div class="tags"></div><div class="eqs"></div><div class="nm"><div class="n1"><b>${p.n}</b><span class="hc"></span></div><div class="n2"><span class="pips"></span><span class="far"></span></div></div>`;
     if (i) { const [x, y] = POS[n - 1][i - 1]; el.style.left = x + '%'; el.style.top = y + '%'; if (x > 70) el.classList.add('r'); $('seats').append(el); } else $('me').append(el);
     el.onclick = () => clickSeat(p); el.onkeydown = e => { if (e.target === el && (e.key === ' ')) { e.preventDefault(); clickSeat(p); } };
     el.querySelector('.role').onclick = e => { e.stopPropagation(); if (p.shown || p === me) { modal(`<h2>${ROLES[p.role].n}</h2><p>${ROLES[p.role].goal}。</p>${X}`); return; } const o = ['', 'snuff', 'guard', 'loner']; guess[i] = o[(o.indexOf(guess[i] || '') + 1) % 4]; render(); };
@@ -181,11 +203,12 @@ addEventListener('resize', () => { if (G && !$('game').hidden) { render(); drawA
 
 /* ---------- 询问玩家 ---------- */
 function ask(p, r) {
+  if (r.tag === 'clear' && mute === G.round) return Promise.resolve(r.none);
   if (auto || skipAll) return wait(auto && !skipAll ? 200 * SPEED[opt.speed][1] : 0).then(() => r.ai ? r.ai() : r.none ?? null);
   return new Promise(resolve => { req = {...r, resolve}; sel = {cards: [], targets: [], skill: null}; stale(); if (r.t !== 'play') { SND.fx('ask'); if (base && base.ts.includes(me) && !(now && now.av.has(me))) back(); }
     if (r.t === 'pick' || (r.t === 'cards' && !r.list.every(c => me.hand.includes(c)))) tray(); render(); });
 }
-function answer(v) { const r = req; if (!r) return; req = null; sel = null; if (r.tray) $('modal').hidden = true, modalClose = null; render(); r.resolve(v); }
+function answer(v) { tipHide(); const r = req; if (!r) return; req = null; sel = null; if (r.tray) $('modal').hidden = true, modalClose = null; render(); r.resolve(v); }
 function tray() { // 不在手牌里的牌，用弹层挑
   const r = req; r.tray = true; const pickOne = r.t === 'pick', S = new Set(), list = pickOne ? r.eq : r.list;
   const draw = () => { modal(`<h2 style="font-size:24px">${r.title}</h2><div class="cards">${pickOne ? Array.from({length: r.hand}, () => '<button class="card back" data-b aria-label="一张手牌"></button>').join('') : ''}${list.map((c, i) => cardHTML(c, S.has(c) ? 'sel' : '', 'button', `data-i="${i}"`)).join('')}</div>${pickOne ? '' : `<div class="row">${r.opt ? '<button id="tn">不选</button>' : ''}<button class="ok" id="ty" ${S.size >= r.min && S.size <= r.max ? '' : 'disabled'}>确定</button></div>`}`, 'tray', null);
@@ -193,6 +216,7 @@ function tray() { // 不在手牌里的牌，用弹层挑
     if (!pickOne) { $('ty').onclick = () => answer([...S]); if (r.opt) $('tn').onclick = () => answer([]); } };
   draw();
 }
+const span = (a, b) => a === b ? a : b > 9 ? `至少 ${a}` : `${a}–${b}`;
 /* 当前可选的牌、目标与是否可以确定 */
 function state() {
   const o = {cards: [], targets: [], ok: false, title: '', sub: ''}; if (!req) return o; const r = req;
@@ -201,7 +225,7 @@ function state() {
   if (r.t === 'option') return {...o, title: r.title};
   if (r.t === 'targets') return {...o, targets: r.list, title: r.title, ok: sel.targets.length >= r.min, tmax: r.max};
   if (r.t !== 'play') return o;
-  if (sel.skill) { const s = sel.skill, a = s.act, c = a.cards, t = a.targets, cmin = c ? c.min : 0, tmin = t ? num(t.min, G, me, sel.cards) : 0, tmax = t ? num(t.max, G, me, sel.cards) : 0; o.max = c ? c.max : 0; o.tmax = tmax; o.title = `「${s.n}」`; o.sub = s.d;
+  if (sel.skill) { const s = sel.skill, a = s.act, c = a.cards, t = a.targets, cmin = c ? c.min : 0, tmin = t ? num(t.min, G, me, sel.cards) : 0, tmax = t ? num(t.max, G, me, sel.cards) : 0; o.max = c ? c.max : 0; o.tmax = tmax; o.title = `「${s.n}」`; o.sub = ([c && c.max ? `选 ${span(c.min, c.max)} 张牌` : '', t && (tmax || !cmin) ? `选 ${span(tmin, tmax)} 名角色` : ''].filter(Boolean).join('，再') || '按确定发动') + '。' + (TOUCH ? '长按' : '指着') + '技能名看说明。';
     if (c) o.cards = me.hand.filter(x => c.f(G, me, x)); if (t && tmax && sel.cards.length >= cmin) o.targets = G.alive().filter(q => t.f(G, me, q, sel.cards)); o.ok = sel.cards.length >= cmin && sel.targets.length >= tmin && sel.targets.length <= tmax && (!a.valid || a.valid(G, me, sel.cards, sel.targets)); return o; }
   o.cards = me.hand.filter(c => G.usable(me, c)); o.max = 1; const c = sel.cards[0];
   if (sel.peek && !c) return {...o, title: `${kn(sel.peek.k)}现在不能用`, sub: KINDS[sel.peek.k].d};
@@ -214,6 +238,37 @@ function clickSeat(p) { const s = req && sel ? state() : null; if (s && s.target
 function confirm() { const s = state(); if (!req || !s.ok) return; const r = req, pe = cardEl.get(sel.cards[0]); from = pe ? box(pe) : null; if (r.t === 'yes') answer(true); else if (r.t === 'cards') answer(sel.cards); else if (r.t === 'targets') answer(sel.targets); else if (r.t === 'play') answer(sel.skill ? {skill: sel.skill.id, cards: sel.cards, targets: sel.targets} : {card: sel.cards[0], targets: sel.targets}); }
 function cancel() { if (!req || req.tray) return; const r = req; if (r.t === 'play') { sel = {cards: [], targets: [], skill: null}; render(); } else if (r.t === 'yes') answer(false); else if (r.t === 'option') { if (r.opt) answer(null); } else if (r.opt) answer([]); }
 document.addEventListener('keydown', e => { if (!$('modal').hidden) { if (e.key === 'Escape' && modalClose) modalClose(); return; } if ($('game').hidden) return; if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') confirm(); else if (e.key === 'Escape') cancel(); });
+
+/* ---------- 悬停气泡：牌、装备、技能、角色（手机上长按） ---------- */
+const TOUCH = matchMedia('(hover: none)').matches, KN = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [v.n, k])), SK = {}; for (const h of Object.values(HEROES)) for (const k of h.skills) SK[k.id] = k;
+const SN = Object.fromEntries(Object.values(SK).map(k => [k.n, k.id])), TYPE = {b: '基本牌', t: '锦囊牌', d: '延时锦囊牌', e: '装备牌'};
+/* 文字里的牌名、技能名可以指着看说明；记录里再标出人名和花色 */
+function rich(t, log) {
+  t = t.replace(/【([^】·]+)(·.)?】([♠♥♦♣])?(10|[2-9AJQK])?/g, (m, n, x = '', u, r = '') => `<span class="kw"${KN[n] ? ` data-k="${KN[n]}"` : ''}>${log ? n + x : `【${n}${x}】`}${u ? `<b class="${/[♥♦]/.test(u) ? 'rd' : ''}">${u}${r}</b>` : ''}</span>${u ? '' : r}`).replace(/「([^」]+)」/g, (m, n) => SN[n] || KN[n] ? `<span class="kw sk1" data-${SN[n] ? 's' : 'k'}="${SN[n] || KN[n]}">${log ? n : m}</span>` : m);
+  return log && G ? G.ps.reduce((a, p) => a.replace(new RegExp(`〔${p.n}〕|${p.n}(?![^<]*>)`, 'g'), `<b class="pn${p === me ? ' me' : ''}">${p === me ? '你' : p.n}</b>`), t) : t;
+}
+const skillTip = k => `<div class="t1"><b>${k.n}</b></div>${skHTML(k.d)}`;
+function seatTip(p) {
+  const r = p.shown || p === me ? ROLES[p.role].n : guess[p.i] ? `你猜是${ROLES[guess[p.i]].n}` : '身份未知', e = G.eqs(p), st = status(p);
+  return `<div class="t1"><b>${p.n}</b><em>${p.h.title}</em><i>${r}</i></div><p class="t2">体力 ${Math.max(0, p.hp)}/${p.max}${p.shield ? `，护盾 ${p.shield}` : ''}，手牌 ${p.hand.length}<br>攻击范围 ${G.range(p)}${p !== me && p.alive && me.alive ? `，和你距离 ${G.dist(me, p)}` : ''}</p>${e.length ? `<p class="t3">${e.map(c => `<span>${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('')}</p>` : ''}${st.length ? `<p class="t2">${st.join('；')}</p>` : ''}${p.sk.map(k => `<div class="t4"><b>${k.n}</b><div>${skHTML(k.d)}</div></div>`).join('')}`;
+}
+const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; document.body.append(tip);
+let tipEl = null, tipT = 0, swallow = false;
+const tipFind = t => t.closest ? t.closest('[data-k],[data-s],.seat[data-p],#game .av[data-i]') : null;
+function tipHTML(e) { const d = e.dataset; if (d.k) { const v = KINDS[d.k]; return `<div class="t1"><b>${v.n}</b><em>${TYPE[v.type]}</em></div><p>${v.d}</p>`; } if (d.s) return SK[d.s] ? skillTip(SK[d.s]) : ''; return G ? seatTip(G.ps[d.p ?? d.i]) : ''; }
+function tipShow(e) {
+  const h = tipHTML(e); if (!h) return; tipEl = e; put(tip, h); tip.hidden = false; const r = box(e), w = tip.offsetWidth, H = tip.offsetHeight, W = innerWidth, V = innerHeight, m = 8; let x = r.left + r.width / 2 - w / 2, y = (e.closest('#mine') ? box($('mine')).top : r.top) - H - 10; // 自己这边的气泡浮在操作区上方，不挡提示和按钮
+ 
+  if (y < m) { if (r.bottom + H + 10 < V - m) y = r.bottom + 10; else { y = Math.max(m, Math.min(V - H - m, r.top)); x = r.right + 10 + w < W ? r.right + 10 : r.left - w - 10; } }
+  tip.style.left = Math.max(m, Math.min(W - w - m, x)) + 'px'; tip.style.top = y + 'px';
+}
+function tipHide() { clearTimeout(tipT); tipEl = null; tip.hidden = true; }
+function tipSync() { if (tipEl) { if (tipEl.isConnected) tipShow(tipEl); else tipHide(); } }
+document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; const t = tipFind(e.target); if (t === tipEl && t) return; tipHide(); if (t) tipT = setTimeout(() => t.isConnected && tipShow(t), t.dataset.p || t.dataset.i ? 450 : 220); });
+document.addEventListener('pointerdown', e => { tipHide(); swallow = false; if (e.pointerType !== 'touch') return; const t = tipFind(e.target); if (t) tipT = setTimeout(() => { tipShow(t); swallow = true; }, 420); });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => clearTimeout(tipT)); document.addEventListener('scroll', tipHide, true);
+document.addEventListener('click', e => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (TOUCH && tipFind(e.target)) e.preventDefault(); });
 
 /* ---------- 画面刷新：只改变了的部分，才能有过渡 ---------- */
 const put = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
@@ -236,33 +291,36 @@ function render() {
   const ph = $('phase'), at = PH.findIndex(x => x[0] === G.ph); ph.hidden = !G.cur || !!G.over;
   if (!ph.hidden) { ph.classList.toggle('me', G.cur === me); put($('who'), `<div data-t="${G.turnNo}"><span class="fc" style="--f:${FAC[G.cur.h.fac]}">${ART.face(G.cur.h.id)}</span><b>${G.cur === me ? '你' : G.cur.n}的回合</b></div>`); [...$('steps').children].forEach((x, i) => { x.className = i === at ? 'on' : i < at ? 'done' : ''; }); }
   G.ps.forEach((p, i) => { const el = seats[i], role = p.shown || p === me ? p.role : guess[i], can = s.targets.includes(p), on = !!(sel && sel.targets.includes(p)), C = (n, v) => el.classList.toggle(n, !!v);
-    C('dead', !p.alive); C('dying', p.alive && p.hp <= 0); C('can', can && !on); C('dim', p.alive && !can && p !== me && s.targets.length); C('src', busy && now.src === p && p.alive); for (const t of ['harm', 'help', 'gold']) C('to-' + t, p.alive && (hit.get(p) || (on ? 'gold' : '')) === t);
-    const rl = el.querySelector('.role'); rl.className = 'role ' + (role || '') + (role && !p.shown && p !== me ? ' guess' : ''); put(rl, role ? ROLES[role].c : '？');
+    C('turn', p === me && G.cur === me && p.alive && !G.over); C('dead', !p.alive); C('dying', p.alive && p.hp <= 0); C('can', can && !on); C('dim', p.alive && !can && p !== me && s.targets.length); C('src', busy && now.src === p && p.alive); for (const t of ['harm', 'help', 'gold']) C('to-' + t, p.alive && (hit.get(p) || (on ? 'gold' : '')) === t);
+    const rl = el.querySelector('.role'); rl.className = 'role ' + (role || '') + (role && !p.shown && p !== me ? ' guess' : ''); put(rl, role ? ROLES[role].c : '<i>?</i>');
     const hc = el.querySelector('.hc'), n = String(p.hand.length); if (hc.textContent !== n) { hc.textContent = n; if (!calm) hc.animate([{transform: 'scale(1.5)'}, {transform: 'none'}], 260); }
     pips(el.querySelector('.pips'), p); put(el.querySelector('.far'), play && p !== me && p.alive ? `距${G.dist(me, p)}` : '');
-    put(el.querySelector('.tags'), tags(p)); put(el.querySelector('.eqs'), G.eqs(p).map(c => `<span title="${KINDS[c.k].n}">${ART.icon(c.k)}</span>`).join('')); });
-  const cu = $('cursor'), R = box($('game')); cu.firstChild.textContent = G.cur && G.cur !== me ? (at < 0 ? '行动' : PH[at][1]) + '中' : ''; cu.hidden = !(G.cur && G.cur.alive && !G.over); if (!cu.hidden) { const r = seatBox(G.cur), z = seats[G.cur.i]; Object.assign(cu.style, {left: r.left - R.left - 4 + 'px', top: r.top - R.top - 4 + 'px', width: z.offsetWidth + 8 + 'px', height: z.offsetHeight + 8 + 'px'}); }
-  drawArrows(ar); $('played').classList.toggle('old', play);
+    put(el.querySelector('.tags'), tags(p)); put(el.querySelector('.eqs'), G.eqs(p).map(c => `<span data-k="${c.k}">${ART.icon(c.k)}</span>`).join('')); });
   put($('feed'), feed.slice(-3).map(([t, c]) => `<p class="l-${c || ''}">${t}</p>`).join(''));
   $('mine').className = req ? 'need' : '';
   // 技能与装备
-  const sk = $('skills'); sk.innerHTML = ''; if (me.alive) { for (const k of G.actives(me)) { const ok = play && G.skillOk(me, k), b = document.createElement('button'); b.textContent = k.n; b.title = k.d; b.className = (ok ? 'use ' : '') + (sel && sel.skill === k ? 'on' : ''); b.onclick = () => { if (!ok) { detail(me); return; } sel = {cards: [], targets: [], skill: sel.skill === k ? null : k}; SND.fx('pick'); autoTarget(); render(); }; sk.append(b); }
-    for (const c of G.eqs(me)) { const e = document.createElement('span'); e.className = 'eqp'; e.innerHTML = ART.icon(c.k) + KINDS[c.k].n; e.title = KINDS[c.k].d; sk.append(e); } }
+  const as = me.alive ? G.actives(me) : [], muted = mute === G.round && !!mute;
+  put($('skills'), as.map(k => `<button data-s="${k.id}">${k.n}</button>`).join('') + (me.alive ? G.eqs(me).map(c => `<span class="eqp" data-k="${c.k}">${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('') : '') + (muted && me.alive ? '<button id="unmute" class="mute">本轮不拨雾 ×</button>' : ''));
+  for (const b of $('skills').querySelectorAll('[data-s]')) { const k = as.find(x => x.id === b.dataset.s), ok = play && G.skillOk(me, k); b.className = (ok ? 'use ' : '') + (sel && sel.skill === k ? 'on' : ''); b.onclick = () => { if (!ok) { detail(me); return; } sel = {cards: [], targets: [], skill: sel.skill === k ? null : k}; SND.fx('pick'); autoTarget(); render(); }; }
+  if (muted && me.alive) $('unmute').onclick = () => { mute = 0; render(); };
   hand(s);
   // 提示与按钮
   const bt = $('btns'); bt.innerHTML = ''; const add = (t, f, c = '', d = false) => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.disabled = d; b.onclick = f; bt.append(b); };
   if (!me.alive && !G.over) { $('ask').textContent = `你出局了，身份是${ROLES[me.role].n}。`; if (!skipAll) add('快进到结局', () => { skipAll = true; render(); }, 'ok'); }
   else if (!req) $('ask').textContent = G.over ? '' : G.cur ? (G.cur === me ? '你的回合' : `等待${G.cur.n}${(PH.find(x => x[0] === G.ph) || [, '行动'])[1]}`) : '';
-  else { $('ask').innerHTML = `${s.title}${s.sub ? `<small>${s.sub}</small>` : ''}`; if (!req.tray) {
+  else { $('ask').innerHTML = `${rich(s.title)}${s.sub ? `<small>${s.sub}</small>` : ''}`; if (!req.tray) {
     if (play) { if (sel.skill || sel.cards.length) { add('取消', cancel); add('确定', confirm, 'ok', !s.ok); } else add('结束回合', () => answer({end: true}), s.cards.length || sel.peek ? '' : 'ok'); }
     else if (req.t === 'option') { if (req.opt) add('不发动', () => answer(null)); for (const [v, t] of req.opts) add(t, () => answer(v), 'pickone'); }
-    else if (req.t === 'yes') { add('不发动', cancel); add('发动', confirm, 'ok'); } else { if (req.opt) add('不出', cancel); add('确定', confirm, 'ok', !s.ok); } } }
+    else if (req.t === 'yes') { add('不发动', cancel); add('发动', confirm, 'ok'); } else { if (req.tag === 'clear') add('本轮不拨雾', () => { mute = G.round; answer([]); }); if (req.opt) add('不出', cancel); add('确定', confirm, 'ok', !s.ok); } } }
+  const cu = $('cursor'), R = box($('game')); cu.firstChild.textContent = G.cur && G.cur !== me ? (at < 0 ? '行动' : PH[at][1]) + '中' : ''; cu.hidden = !(G.cur && G.cur !== me && G.cur.alive && !G.over); if (!cu.hidden) { const r = seatBox(G.cur), z = seats[G.cur.i]; Object.assign(cu.style, {left: r.left - R.left - 4 + 'px', top: r.top - R.top - 4 + 'px', width: z.offsetWidth + 8 + 'px', height: z.offsetHeight + 8 + 'px'}); }
+  drawArrows(ar); $('played').classList.toggle('old', play);
+  tipSync();
 }
 /* 手牌：每张牌的元素一直留着，新牌滑入，其余的牌平移让位 */
 function hand(s) {
   const h = $('hand'), order = Object.keys(KINDS), list = me.hand.slice().sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k) || a.h - b.h), old = new Map(); for (const [c, el] of cardEl) old.set(c, el.offsetLeft);
   for (const [c, el] of cardEl) if (!list.includes(c)) { el.remove(); cardEl.delete(c); } h.querySelector('.none')?.remove();
-  list.forEach((c, i) => { let el = cardEl.get(c); if (!el) { const t = document.createElement('template'); t.innerHTML = cardHTML(c, '', 'button', `title="${KINDS[c.k].d}"`); el = t.content.firstChild; el.onclick = () => clickCard(c); cardEl.set(c, el); } if (h.children[i] !== el) h.insertBefore(el, h.children[i] || null); el.classList.toggle('sel', !!(sel && sel.cards.includes(c))); el.classList.toggle('no', !!(req && !req.tray && !s.cards.includes(c))); });
+  list.forEach((c, i) => { let el = cardEl.get(c); if (!el) { const t = document.createElement('template'); t.innerHTML = cardHTML(c, '', 'button'); el = t.content.firstChild; el.onclick = () => clickCard(c); cardEl.set(c, el); } if (h.children[i] !== el) h.insertBefore(el, h.children[i] || null); el.classList.toggle('sel', !!(sel && sel.cards.includes(c))); el.classList.toggle('no', !!(req && !req.tray && !s.cards.includes(c))); });
   if (!calm) for (const [c, el] of cardEl) { const x = old.get(c), y = el.offsetLeft; if (x === undefined) el.animate([{transform: 'translateY(-46px) scale(.8)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 320, easing: 'ease-out'}); else if (x !== y) el.animate([{transform: `translateX(${x - y}px)`}, {transform: 'none'}], {duration: 240, easing: 'ease-out'}); }
   if (!list.length) h.innerHTML = `<span class="none">${me.alive ? '没有手牌' : '你已出局，可以继续旁观，或直接看结局。'}</span>`;
 }
