@@ -59,13 +59,17 @@ CD.SETUPS = {
   5: ['keeper', 'guard', 'snuff', 'snuff', 'loner']
 };
 
-/* 花色 0 ♥ 1 ♦ 2 ♠ 3 ♣；每种牌按花色分布发牌，点数 1 到 13 轮转 */
-const COUNT = {hit: [30, '233322331133'], hitF: [5, '01101'], hitT: [9, '232323232'], dodge: [24, '011011'], soup: [12, '00000001'], edge: [5, '23213'], dig: [4, '0'], snatch: [5, '22112'], toss: [6, '222303'], duel: [3, '231'], blaze: [3, '001'], borrow: [2, '3'],
-  market: [2, '0'], lantern: [1, '0'], din: [3, '223'], tide: [1, '0'], cable: [6, '233332'], clear: [7, '2310233'], fog: [3, '203'], famine: [2, '23'], storm: [2, '20'],
-  box: [2, '31'], twin: [1, '2'], blade: [1, '2'], frost: [1, '2'], maul: [1, '2'], sabre: [1, '2'], spear: [1, '2'], axe: [1, '1'], trident: [1, '1'], fan: [1, '1'], bow: [1, '0'], mirror: [2, '23'], wood: [1, '3'], cape: [2, '23'], robe: [1, '3'], bell: [4, '2301'], boots: [3, '201']};
+/* 牌表：每种牌逐张列出花色和点数，共 160 张，红黑各 80 张 */
+const DECK = {
+  hit: '♥10 10 J ♦6 7 8 9 10 K ♠7 8 8 9 9 10 10 ♣2 3 4 5 6 7 8 8 9 9 10 10 J J', hitF: '♥4 7 10 ♦4 5', hitT: '♠4 5 6 7 8 ♣5 6 7 8',
+  dodge: '♥2 2 8 9 J Q K ♦2 2 3 4 5 6 6 7 7 8 8 9 10 10 J J J', soup: '♥3 4 5 6 6 7 8 9 Q ♦2 3 Q', edge: '♦9 ♠3 9 ♣3 9', dig: '♥7 8 9 J', snatch: '♦3 4 ♠3 4 J',
+  toss: '♥Q ♠3 4 Q ♣3 4', duel: '♦A ♠A ♣A', blaze: '♥2 3 ♦Q', borrow: '♣Q K', market: '♥3 4', lantern: '♥A', din: '♠7 K ♣7', tide: '♥A', cable: '♠J Q ♣10 J Q K',
+  clear: '♥A K ♦Q ♠J K ♣Q K', fog: '♥6 ♠6 ♣6', famine: '♠10 ♣4', storm: '♥Q ♠A', box: '♦A ♣A', twin: '♠2', blade: '♠6', frost: '♠2', maul: '♠A', sabre: '♠5', spear: '♠Q',
+  axe: '♦5', trident: '♦Q', fan: '♦A', bow: '♥5', mirror: '♠2 ♣2', wood: '♣2', cape: '♠2 ♣2', robe: '♣A', bell: '♥K ♦K ♠5 ♣5', boots: '♥5 ♦K ♠K'
+};
 CD.makeDeck = function () {
-  const d = []; let id = 0, h = 0;
-  for (const k in COUNT) { const [n, bag] = COUNT[k]; for (let i = 0; i < n; i++) { h = (h + 5) % 13; const c = {id: id++, k: k.slice(0, 3) === 'hit' ? 'hit' : k, s: +bag[i % bag.length], h: h + 1}; if (k === 'hitF' || k === 'hitT') c.nat = k[3]; d.push(c); } }
+  const d = [];
+  for (const k in DECK) { let s = 0; for (const x of DECK[k].match(/[♥♦♠♣]|[0-9AJQK]+/g)) { const i = CD.SUITS.indexOf(x); if (i >= 0) { s = i; continue; } const c = {id: d.length, k: k.slice(0, 3) === 'hit' ? 'hit' : k, s, h: {A: 1, J: 11, Q: 12, K: 13}[x] || +x}; if (k === 'hitF' || k === 'hitT') c.nat = k[3]; d.push(c); } }
   return d;
 };
 
