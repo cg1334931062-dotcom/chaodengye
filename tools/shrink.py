@@ -15,13 +15,13 @@ for f in glob.glob(D+'/tall/*.jpg'):
     n='f'+os.path.basename(f)[1:-4];o=f'{O}/{n}.webp'
     if stale(f,o):
         a=Image.open(f).convert('RGB');a.resize((760,round(760*a.height/a.width)),3).save(o,quality=78,method=6)
+js=G+'/js/assets.js';old=json.loads(re.search(r'CD\.SHEETS = (\{.*\});',open(js).read())[1]) if os.path.exists(js) else {}
 def sheet(pre,o,cell,cols,q):
     fs=sorted(glob.glob(f'{D}/full/{pre}-*.jpg'))
-    if not fs: return None  # 没有原图就保留现有的拼图
+    if len(fs)<len(old.get(o,{}).get('k',[])) or not fs: return None  # 原图不全就保留现有的拼图
     ks=[os.path.basename(f)[2:-4] for f in fs];rows=-(-len(ks)//cols);S=Image.new('RGB',(cell*cols,cell*rows),'white')
     for i,f in enumerate(fs): S.paste(Image.open(f).convert('RGB').point(lambda v:255 if v>=246 else v).resize((cell,cell),3),(i%cols*cell,i//cols*cell))
     S.save(f'{O}/{o}.webp',quality=q,method=6);return {'cols':cols,'rows':rows,'k':ks}
-js=G+'/js/assets.js';old=json.loads(re.search(r'CD\.SHEETS = (\{.*\});',open(js).read())[1]) if os.path.exists(js) else {}
 new={'cards':sheet('c','cards',200,6,80) or old['cards'],'marks':sheet('r','marks',360,4,80) or old['marks']}
 open(js,'w').write("/* 自动生成，不要手改：拼图里每格是谁（tools/shrink.py），每张图的内容指纹（stamp.sh） */\n(function (CD) {\nCD.SHEETS = "+json.dumps(new,separators=(',',':'))+";\nCD.VER = {};\n})((typeof window !== 'undefined' ? window : globalThis).CD);\n")
 subprocess.run(['sh',G+'/stamp.sh'],check=True)

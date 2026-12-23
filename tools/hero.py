@@ -191,9 +191,12 @@ def ship(msg):
     else: die('推送失败', r.stderr[-600:])
     share = ROOT + '/game'; fs = [f for f in must(['git', '-c', 'core.quotepath=off', 'diff', '--name-only', old, 'HEAD']).split('\n') if f and os.path.exists(f'{GAME}/{f}')]
     for f in fs: os.makedirs(os.path.dirname(f'{share}/{f}') or share, exist_ok=True); shutil.copy(f'{GAME}/{f}', f'{share}/{f}')
+    gone = [f for f in must(['git', '-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=D', old, 'HEAD']).split('\n') if f]
+    for f in gone: os.path.exists(f'{share}/{f}') and os.remove(f'{share}/{f}')
     must(['git', 'bundle', 'create', '-q', '/tmp/repo.bundle', 'main']); shutil.copy('/tmp/repo.bundle', share)
     print('已推送', must(['git', 'log', '--oneline', '-1']).strip(), '。约一分钟后线上更新。\n试玩网页要更新的文件：')
     print(json.dumps([{'as': f, 'path': f'{GAME}/{f}'} for f in fs if re.match(r'(index\.html|style\.css|js/|art/|font/.*woff2)', f)], ensure_ascii=False))
+    if gone: print('要从试玩网页删掉的：', json.dumps(gone, ensure_ascii=False))
 
 def done(*a):
     st = load(STATE); mp = load(MAP); by = {x['id']: x for x in listing(a[-1])}
