@@ -211,19 +211,48 @@ function aims() {
   if (req && sel && sel.targets.length) { const t = req.t === 'play' && !sel.skill && sel.cards[0] ? tone(G.kind(me, sel.cards[0])) : 'gold'; return sel.targets.filter(p => p !== me).map(p => [me, p, t, 'aim']); }
   if (!now || G.over || (req && req.t === 'play')) return []; return now.ts.length > 3 ? [] : /* 人多时只亮框，不画线 */ now.ts.filter(p => p !== now.src).map(p => [now.src, p, now.tone, now.id]);
 }
+/* 一名角色占的地方：自己算整块操作区的上沿；正在行动的人连同牌下的小标签一起算 */
+function spot(p, R) {
+  const r = seatBox(p), q = {l: r.left - R.left, t: r.top - R.top, r: r.right - R.left, b: r.bottom - R.top};
+  if (p === me) { q.t = box($('mine')).top - R.top; q.b = R.height; } else if (p === G.cur && innerWidth > 820) q.b += 24; return q;
+}
+/* 电脑版画法：试遍两张牌各边的出入口和弯度，挑一条短、不穿过别人的牌、也不和已有的线挤在一起的 */
+function curve(A, B, toMe, fromMe, walls, R, used, card) {
+  const ports = (q, own) => own ? [.2, .46, .72, .98, 1.16, 1.34].map(k => [q.l + (q.r - q.l) * k, q.t - 5, 0, -1]) : [.24, .5, .76].flatMap(k => { const x = q.l + (q.r - q.l) * k, y = q.t + (q.b - q.t) * k; return [[q.l - 5, y, -1, 0], [q.r + 5, y, 1, 0], [x, q.b + 5, 0, 1], ...(k < .5 ? [] : [[x, q.t - 5, 0, -1]])]; });
+  const inn = (q, x, y, m) => x > q.l - m && x < q.r + m && y > q.t - m && y < q.b + m; let best = null, low = 1e9; const tight = (q, own, o) => ports(q, own).filter(p => p[3] !== 1 || o.t - q.b > 46); // 自己和正上方那张牌只隔一条窄缝时，改从牌的侧面进出
+  for (const [ax, ay, au, av] of toMe ? tight(A, false, B) : ports(A, fromMe)) for (const [bx, by, bu, bv] of fromMe ? tight(B, false, A) : ports(B, toMe)) { const D = Math.hypot(bx - ax, by - ay);
+    let base = 0; for (const u of used) { if (Math.hypot(u[0][0] - ax, u[0][1] - ay) < 22) base += 160; }
+    for (const h of [.2, .45, .8]) for (const k of [.2, .45, .8]) { if (D + base >= low) continue; const x1 = ax + au * Math.max(10, D * h), y1 = ay + av * Math.max(10, D * h), x2 = bx + bu * Math.max(10, D * k), y2 = by + bv * Math.max(10, D * k), pt = []; let c = base, len = 0, turn = 0, was = null;
+      for (let i = 0; i <= 28 && c + len < low; i++) { const v = i / 28, u = 1 - v, x = u * u * u * ax + 3 * u * u * v * x1 + 3 * u * v * v * x2 + v * v * v * bx, y = u * u * u * ay + 3 * u * u * v * y1 + 3 * u * v * v * y2 + v * v * v * by, o = pt[i - 1]; pt.push([x, y]);
+        if (o) { len += Math.hypot(x - o[0], y - o[1]); const an = Math.atan2(y - o[1], x - o[0]); if (was !== null) turn += Math.abs(Math.atan2(Math.sin(an - was), Math.cos(an - was))); was = an; }
+        if (walls.some(q => inn(q, x, y, 11)) || inn(A, x, y, 1) || inn(B, x, y, 1)) c += 500; if (x < 10 || x > R.width - 10 || y < 46) c += 300; if (i > 5) for (const w of used) if (w.some(z => Math.abs(z[0] - x) < 11 && Math.abs(z[1] - y) < 11)) c += 30; if (inn(card, x, y, 0)) c += 9; }
+      c += len + turn * turn * 36 + Math.max(0, 34 - len) * 14; if (c < low) { low = c; best = pt; } } }
+  return best;
+}
+/* 手机画法：座位挨得很紧，线只走牌与牌之间的缝，最后从侧面拐进目标 */
+function lanes(A, B, toMe, fromMe, all, R) {
+  const mid = q => (q.t + q.b) / 2, side = q => [[q.l, -1], [q.r, 1]].map(([x, d]) => { const n = all.filter(o => o !== q && Math.abs(mid(o) - mid(q)) < 20 && (o.l - q.l) * d > 0).map(o => d > 0 ? o.l : o.r), g = n.length ? (d > 0 ? Math.min(...n) : Math.max(...n)) : d > 0 ? Math.min(R.width, q.r + 9) : Math.max(0, q.l - 9); return {x, d, lane: Math.abs(g - x) > 24 ? x + d * 5 : (x + g) / 2}; });
+  const low = Math.max(...all.map(q => q.b)) + 9, tops = [...new Set(all.map(q => Math.round(q.t)))].sort((a, b) => a - b), rows = tops.slice(1).map(y => y - 5).concat(low); let best = null, min = 1e9;
+  const ends = (q, own, deep) => own ? [{own, x: (q.l + q.r) / 2, y: q.t - 3}] : side(q).map(s => ({x: s.x - s.d * deep, y: mid(q) - (q.b - q.t) * .08, lane: s.lane}));
+  for (const a of ends(A, fromMe, 6)) for (const b of ends(B, toMe, 11)) for (const y of a.own || b.own ? [low] : Math.abs(a.y - b.y) < 2 && !all.some(o => o !== A && o !== B && Math.abs(mid(o) - mid(A)) < 20 && (o.l - A.l) * (o.l - B.l) < 0) && (a.x - b.x) * (A.l - B.l) > 0 && Math.abs(a.x - b.x) < Math.abs(A.l - B.l) ? [a.y] : rows) {
+    const p = [[a.x, a.y], ...(a.own ? [] : [[a.lane, a.y]]), [a.own ? a.x : a.lane, y], [b.own ? b.x : b.lane, y], ...(b.own ? [] : [[b.lane, b.y]]), [b.x, b.y]].filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 1);
+    const len = p.reduce((n, q, i) => i ? n + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, p.length * 12); if (len < min) { min = len; best = p; } }
+  const out = [best[0]]; for (let i = 1; i < best.length; i++) { const o = best[i - 1], q = best[i], z = best[i + 1], L = Math.hypot(q[0] - o[0], q[1] - o[1]), r = z ? Math.min(9, L / 2, Math.hypot(z[0] - q[0], z[1] - q[1]) / 2) : 0, to = (f, t, l, n) => [f[0] + (t[0] - f[0]) * n / l, f[1] + (t[1] - f[1]) * n / l];
+    const s = to(q, o, L, r), e = z && to(q, z, Math.hypot(z[0] - q[0], z[1] - q[1]), r), last = out[out.length - 1], n = Math.max(1, Math.round(Math.hypot(s[0] - last[0], s[1] - last[1]) / 4)); for (let k = 1; k <= n; k++) out.push([last[0] + (s[0] - last[0]) * k / n, last[1] + (s[1] - last[1]) * k / n]);
+    if (z) for (let k = 1; k <= 5; k++) { const v = k / 5, u = 1 - v; out.push([u * u * s[0] + 2 * u * v * q[0] + v * v * e[0], u * u * s[1] + 2 * u * v * q[1] + v * v * e[1]]); } }
+  return out;
+}
 function drawArrows(list, still) {
-  const s = $('lines'), R = box($('game')), small = innerWidth <= 820; s.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`); const keep = new Set();
+  const s = $('lines'), R = box($('game')), small = innerWidth <= 820, keep = new Set(list.map(([a, b, t, id]) => `${id}-${a.i}-${b.i}-${t}`)); s.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`);
+  for (const [k, g] of arrows) if (still || !keep.has(k)) { arrows.delete(k); if (still) g.remove(); else { g.classList.add('out'); setTimeout(() => g.remove(), 240); } }
+  const at = new Map(G.ps.map(p => [p, spot(p, R)])), C = box($('played')), M = box($('mine')), mine = {l: M.left - R.left, r: M.right - R.left, t: M.top - R.top + 8, b: R.height};
   for (const [a, b, t, id] of list) {
-    const key = `${id}-${a.i}-${b.i}-${t}`; keep.add(key); if (arrows.has(key) && !still) continue; arrows.get(key)?.remove();
-    const cut = (r, k) => ({x: r.left - R.left + r.width / 2, y: r.top - R.top + r.height / 2, w: r.width / 2 * k, h: r.height / 2 * k}), A = cut(seatBox(a), small ? .45 : 1.02), B = cut(seatBox(b), small ? .5 : 1.06), S = box($('arena')); for (const [p, o] of [[a, A], [b, B]]) if (p === me) { o.y = box($('mine')).top - R.top; o.h = 6; o.w = 20; } // 指向自己的箭头停在头像上沿，不压提示文字
-   
-    const cx = S.left - R.left + S.width / 2, cy = S.top - R.top + S.height * .5, mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, qx = mx + (cx - mx) * .28, qy = my + (!small && Math.abs(A.y - B.y) < A.h && Math.abs(A.x - B.x) > A.w * 5 ? A.h * 2.5 : (cy - my) * .34), inn = (o, x, y) => Math.abs(x - o.x) < o.w && Math.abs(y - o.y) < o.h;
-    let pt = []; for (let i = 0; i <= 60; i++) { const v = i / 60, u = 1 - v, x = u * u * A.x + 2 * u * v * qx + v * v * B.x, y = u * u * A.y + 2 * u * v * qy + v * v * B.y; if (!inn(A, x, y) && !inn(B, x, y)) pt.push([x, y]); }
-    if (pt.length < 3) pt = [[A.x, A.y], [mx, my], [B.x, B.y]];
-    const [x, y] = pt[pt.length - 1]; let j = pt.length - 2; while (j > 0 && Math.hypot(pt[j][0] - x, pt[j][1] - y) < 15) j--; const an = Math.atan2(y - pt[j][1], x - pt[j][0]) * 180 / Math.PI, d = 'M' + pt.slice(0, j + 1).map(q => q.map(n => n.toFixed(1)).join(' ')).join('L');
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', `ar ${t}${still ? ' still' : ''}`); g.innerHTML = `<path class="u" pathLength="1" d="${d}"/><path class="l" pathLength="1" d="${d}"/><path class="h" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${an.toFixed(1)})" d="M1 0L-19-11l4 11-4 11z"/>`; s.append(g); arrows.set(key, g);
+    const key = `${id}-${a.i}-${b.i}-${t}`; if (arrows.has(key)) continue; const A = at.get(a), B = at.get(b);
+    const pt = small ? lanes(A, B, b === me, a === me, G.ps.filter(p => p !== me).map(p => at.get(p)), R) : curve(A, B, b === me, a === me, G.ps.filter(p => p !== a && p !== b && p !== me).map(p => at.get(p)).concat(mine), R, [...arrows.values()].map(g => g.pts), {l: C.left - R.left, r: C.right - R.left, t: C.top - R.top, b: C.bottom - R.top});
+    const len = pt.reduce((n, q, i) => i ? n + Math.hypot(q[0] - pt[i - 1][0], q[1] - pt[i - 1][1]) : 0, 0), k = Math.min(small ? .72 : 1, Math.max(.55, len / 46)), [x, y] = pt[pt.length - 1]; let j = pt.length - 2; while (j > 1 && Math.hypot(pt[j][0] - x, pt[j][1] - y) < 15 * k) j--;
+    const an = Math.atan2(y - pt[j][1], x - pt[j][0]) * 180 / Math.PI, d = 'M' + pt.slice(0, j + 1).map(q => q.map(n => n.toFixed(1)).join(' ')).join('L');
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', `ar ${t}${still ? ' still' : ''}`); g.innerHTML = `<path class="u" pathLength="1" d="${d}"/><path class="l" pathLength="1" d="${d}"/><path class="h" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${an.toFixed(1)}) scale(${k.toFixed(2)})" d="M1 0L-19-11l4 11-4 11z"/>`; g.pts = pt; s.append(g); arrows.set(key, g);
   }
-  for (const [k, g] of arrows) if (!keep.has(k)) { arrows.delete(k); g.classList.add('out'); setTimeout(() => g.remove(), 240); }
 }
 addEventListener('resize', () => { if (G && !$('game').hidden) { render(); drawArrows(aims(), true); } });
 
