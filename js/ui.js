@@ -7,7 +7,7 @@ const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
 let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {};
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : '';
 const RCOL = {keeper: '#a97a18', guard: '#2f8a69', snuff: '#b23a22', loner: '#6a5796'};
-const cardHTML = (c, x = '', tag = 'div', at = '') => `<${tag} class="card ${KINDS[c.k].type} ${x}" ${at}><span class="c1 s${c.s}"><b>${c.h}</b><i>${SUITS[c.s]}</i></span>${natIcon(c)}${ART.icon(c.k)}<span class="cn">${KINDS[c.k].n}</span></${tag}>`;
+const cardHTML = (c, x = '', tag = 'div', at = '') => `<${tag} class="card ${KINDS[c.k].type} ${x}" ${at}><span class="c1 s${c.s}"><b>${CD.rank(c.h)}</b><i>${SUITS[c.s]}</i></span>${natIcon(c)}${ART.icon(c.k)}<span class="cn">${KINDS[c.k].n}</span></${tag}>`;
 /* 角色牌：职业字与体力在左上，称号和名字竖排，下方半透明技能框 */
 const GEM = 'M13 6a5 5 0 1 0-6.5 4.8Q5.5 13 2 14.5 11 14 13 6z';
 const gems = h => `<span class="gems">${Array.from({length: h.max || h.hp}, (_, i) => `<svg viewBox="0 0 15 16" class="${i < h.hp ? '' : 'off'}"><path d="${GEM}"/></svg>`).join('')}</span>`;
@@ -43,13 +43,13 @@ function rules() {
   modal(`<h2>玩法说明</h2><p>八人局有 1 名掌灯人、2 名护灯使、4 名熄灯客、1 名独行者。只有掌灯人公开身份，由其先行动，体力和上限各多 1 点。其他人靠行动去猜。</p>
   <h3>四种身份</h3><div class="roles">${Object.entries(ROLES).map(([k, r]) => `<div style="background:${RCOL[k]}"><b>${r.n}</b>${r.goal}</div>`).join('')}</div>
   <h3>一个回合</h3><p>准备、判定、摸牌（两张）、出牌、弃牌（手牌弃到不超过当前体力）、结束，依次进行。【突袭】在一个回合里只能用一次。</p>
-  <h3>距离</h3><p>隔几个座位就是几点距离，两边取近的一边，出局的人不算。空手时攻击范围是 1，兵刃可以加长，信物会改变距离。轮到你时，每人头像上会标出距离。</p>
-  <h3>点数、花色与判定</h3><p>每张牌左上角是点数（1 到 13）和花色。焰、砂是暖色，潮、岚是冷色。判定就是翻开牌堆顶的一张牌，看它的点数、花色或冷暖。</p>
+  <h3>距离</h3><p>隔几个座位就是几点距离，两边取近的一边，出局的人不算。空手时攻击范围是 1，武器可以加长，信物会改变距离。轮到你时，每人头像上会标出距离。</p>
+  <h3>点数、花色与判定</h3><p>每张牌左上角是点数和花色。A 是 1 点，J、Q、K 是 11、12、13 点。♥、♦是红色，♠、♣是黑色。判定就是翻开牌堆顶的一张牌，看它的点数、花色或颜色。</p>
   <h3>属性伤害</h3><p>火、雷【突袭】造成属性伤害。被【连缆】横置的角色受到属性伤害后，会重置并把同样的伤害传给其他横置的角色。</p>
   <h3>护盾</h3><p>先于体力抵消伤害，头像上是浅蓝色标记，最多 5 点。</p>
   <h3>濒死与奖惩</h3><p>体力归零时可以用【暖汤】救回，自己还可以用【姜酒】，否则出局并亮出身份。击倒熄灯客的人摸三张牌；掌灯人击倒护灯使，要弃掉所有手牌和装备。</p>
   <h3>操作</h3><p>点牌，再点目标，然后按确定。点角色头像看完整角色牌。点头像左上角的圆标，可以记下你猜的身份。键盘回车是确定，Esc 是取消。</p>${X}`); }
-function cards() { const g = (t, n) => `<h3>${n}</h3><div class="klist">${Object.entries(KINDS).filter(([, v]) => v.type === t).map(([k, v]) => `<div>${ART.icon(k)}<p><b>${v.n}</b><br>${v.d}</p></div>`).join('')}</div>`; modal(`<h2>牌面一览</h2>${g('b', '基本牌')}${g('t', '计策牌')}${g('d', '延时计策牌')}${g('e', '装备牌')}${X}`); }
+function cards() { const g = (t, n) => `<h3>${n}</h3><div class="klist">${Object.entries(KINDS).filter(([, v]) => v.type === t).map(([k, v]) => `<div>${ART.icon(k)}<p><b>${v.n}</b><br>${v.d}</p></div>`).join('')}</div>`; modal(`<h2>牌面一览</h2>${g('b', '基本牌')}${g('t', '锦囊牌')}${g('d', '延时锦囊牌')}${g('e', '装备牌')}${X}`); }
 function detail(p) {
   const e = G.eqs(p).map(c => `<p><b>${KINDS[c.k].n}</b>：${KINDS[c.k].d}</p>`).join('');
   const st = []; if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[j.c.k].n}】`).join('')); if (p.link) st.push('横置'); if (p.stun) st.push('已翻面，跳过下个回合'); if (p.m.needle) st.push(`有一张${SUITS[p.m.needle.c.s]}花色的“弹”`); if (p.m.moon) st.push(`${p.m.moon} 枚“月”`); if (p.m.scrap) st.push('有“塔”'); if (p.m.tideCards?.length) st.push('有“潮”'); if (p.m.king?.length) st.push(`${p.m.king.length} 张“霸王”`); if (p.m.joy) st.push('“忘忧”：' + p.m.joy.map(c => G.cn(c)).join('、')); if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');

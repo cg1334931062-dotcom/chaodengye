@@ -3,9 +3,10 @@
 'use strict';
 const CD = root.CD = root.CD || {};
 
-CD.SUITS = ['焰', '砂', '潮', '岚'];            // 前两种是暖色，后两种是冷色
-const warm = c => c.s < 2;
-CD.warm = warm;
+CD.SUITS = ['♥', '♦', '♠', '♣'];            // 前两种红色，后两种黑色
+CD.rank = h => ({1: 'A', 11: 'J', 12: 'Q', 13: 'K'})[h] || String(h);
+const red = c => c.s < 2;
+CD.red = red;
 
 CD.KINDS = {
   hit:    {n: '突袭', type: 'b', d: '出牌阶段限一次，对攻击范围内的一名角色使用。其需打出【闪身】，否则受到 1 点伤害。'},
@@ -17,19 +18,19 @@ CD.KINDS = {
   toss:   {n: '掀摊', type: 't', d: '弃掉一名其他角色手牌、装备区或判定区里的一张牌。'},
   duel:   {n: '对峙', type: 't', d: '指定一名其他角色，由其开始，双方轮流打出【突袭】，先打不出的一方受到对方造成的 1 点伤害。'},
   blaze:  {n: '照影', type: 't', d: '令一名有手牌的角色亮出一张手牌，你可以弃一张同花色的手牌，对其造成 1 点火焰伤害。'},
-  borrow: {n: '借桨', type: 't', d: '令一名有兵刃的角色对其攻击范围内、由你指定的一人使用【突袭】，否则其把兵刃交给你。'},
+  borrow: {n: '借桨', type: 't', d: '令一名有武器的角色对其攻击范围内、由你指定的一人使用【突袭】，否则其把武器交给你。'},
   market: {n: '开市', type: 't', d: '亮出与存活人数相同的牌，从你开始每人依次拿走一张。'},
   lantern:{n: '放灯', type: 't', d: '所有受伤的角色各回复 1 点体力。'},
   din:    {n: '鼓噪', type: 't', d: '其他角色依次打出【突袭】，否则受到 1 点伤害。'},
   tide:   {n: '涨潮', type: 't', d: '其他角色依次打出【闪身】，否则受到 1 点伤害。'},
   cable:  {n: '连缆', type: 't', d: '横置或重置一至两名角色；也可以不选目标，弃掉它再摸一张牌。横置的角色受到属性伤害后，会传给其他横置的角色。'},
-  clear:  {n: '拨雾', type: 't', d: '抵消一张计策牌对一名角色的效果，也可以抵消另一张【拨雾】。'},
-  fog:    {n: '困雾', type: 'd', d: '放入一名其他角色的判定区。其判定阶段判定，结果不是焰，就跳过出牌阶段。'},
-  famine: {n: '断炊', type: 'd', d: '放入距离 1 以内一名其他角色的判定区。其判定阶段判定，结果不是岚，就跳过摸牌阶段。'},
-  storm:  {n: '滚雷', type: 'd', d: '放入自己的判定区。判定阶段判定，结果是潮 2 到 9，受到 3 点雷电伤害；否则移到下一名角色的判定区。'},
+  clear:  {n: '拨雾', type: 't', d: '抵消一张锦囊牌对一名角色的效果，也可以抵消另一张【拨雾】。'},
+  fog:    {n: '困雾', type: 'd', d: '放入一名其他角色的判定区。其判定阶段判定，结果不是♥，就跳过出牌阶段。'},
+  famine: {n: '断炊', type: 'd', d: '放入距离 1 以内一名其他角色的判定区。其判定阶段判定，结果不是♣，就跳过摸牌阶段。'},
+  storm:  {n: '滚雷', type: 'd', d: '放入自己的判定区。判定阶段判定，结果是♠2 到 ♠9，受到 3 点雷电伤害；否则移到下一名角色的判定区。'},
   box:    {n: '连珠匣', type: 'e', slot: 'w', r: 1, d: '攻击范围 1。你使用【突袭】没有次数限制。'},
   twin:   {n: '双股刃', type: 'e', slot: 'w', r: 2, d: '攻击范围 2。你的【突袭】指定异性角色后，令其选择弃一张手牌，或让你摸一张牌。'},
-  blade:  {n: '断潮刃', type: 'e', slot: 'w', r: 2, d: '攻击范围 2。你的【突袭】无视目标的护衣。'},
+  blade:  {n: '断潮刃', type: 'e', slot: 'w', r: 2, d: '攻击范围 2。你的【突袭】无视目标的防具。'},
   frost:  {n: '凝霜刃', type: 'e', slot: 'w', r: 2, d: '攻击范围 2。你的【突袭】造成伤害时，可以防止伤害，改为依次弃掉目标的两张牌。'},
   maul:   {n: '空掌锤', type: 'e', slot: 'w', r: 2, d: '攻击范围 2。你的【突袭】对没有手牌的角色伤害 +1。'},
   sabre:  {n: '回澜刀', type: 'e', slot: 'w', r: 3, d: '攻击范围 3。你的【突袭】被【闪身】抵消后，可以对同一目标再使用一张【突袭】。'},
@@ -38,14 +39,14 @@ CD.KINDS = {
   trident:{n: '三岔戟', type: 'e', slot: 'w', r: 4, d: '攻击范围 4。你使用的【突袭】是最后一张手牌时，可以多指定至多两名目标。'},
   fan:    {n: '赤羽扇', type: 'e', slot: 'w', r: 4, d: '攻击范围 4。你可以将普通【突袭】当火【突袭】使用。'},
   bow:    {n: '望潮弓', type: 'e', slot: 'w', r: 5, d: '攻击范围 5。你的【突袭】造成伤害后，可以弃掉目标装备区里的一张信物。'},
-  mirror: {n: '铜镜甲', type: 'e', slot: 'a', d: '你需要打出【闪身】时，可以判定，结果是暖色就视为打出了【闪身】。'},
-  wood:   {n: '乌木盾', type: 'e', slot: 'a', d: '冷色的【突袭】对你无效。'},
+  mirror: {n: '铜镜甲', type: 'e', slot: 'a', d: '你需要打出【闪身】时，可以判定，结果是红色就视为打出了【闪身】。'},
+  wood:   {n: '乌木盾', type: 'e', slot: 'a', d: '黑色的【突袭】对你无效。'},
   cape:   {n: '蓑衣',   type: 'e', slot: 'a', d: '普通【突袭】、【鼓噪】和【涨潮】对你无效；你受到的火焰伤害 +1。'},
   robe:   {n: '暖袍',   type: 'e', slot: 'a', d: '你受到的伤害大于 1 点时，改为 1 点；你失去装备区里的【暖袍】后，回复 1 点体力。'},
   bell:   {n: '雾铃',   type: 'e', slot: 'p', d: '其他角色到你的距离 +1。'},
   boots:  {n: '快靴',   type: 'e', slot: 'm', d: '你到其他角色的距离 -1。'}
 };
-CD.SLOTS = {w: '兵刃', a: '护衣', p: '守身信物', m: '行路信物'};
+CD.SLOTS = {w: '武器', a: '防具', p: '+1 信物', m: '-1 信物'};
 CD.NAT = {F: '火', T: '雷'};
 CD.ROLES = {
   keeper: {n: '掌灯人', c: '灯', goal: '除掉所有熄灯客和独行者'},
@@ -58,7 +59,7 @@ CD.SETUPS = {
   5: ['keeper', 'guard', 'snuff', 'snuff', 'loner']
 };
 
-/* 花色 0 焰 1 砂 2 潮 3 岚；每种牌按花色分布发牌，点数 1 到 13 轮转 */
+/* 花色 0 ♥ 1 ♦ 2 ♠ 3 ♣；每种牌按花色分布发牌，点数 1 到 13 轮转 */
 const COUNT = {hit: [30, '233322331133'], hitF: [5, '01101'], hitT: [9, '232323232'], dodge: [24, '011011'], soup: [12, '00000001'], edge: [5, '23213'], dig: [4, '0'], snatch: [5, '22112'], toss: [6, '222303'], duel: [3, '231'], blaze: [3, '001'], borrow: [2, '3'],
   market: [2, '0'], lantern: [1, '0'], din: [3, '223'], tide: [1, '0'], cable: [6, '233332'], clear: [7, '2310233'], fog: [3, '203'], famine: [2, '23'], storm: [2, '20'],
   box: [2, '31'], twin: [1, '2'], blade: [1, '2'], frost: [1, '2'], maul: [1, '2'], sabre: [1, '2'], spear: [1, '2'], axe: [1, '1'], trident: [1, '1'], fan: [1, '1'], bow: [1, '0'], mirror: [2, '23'], wood: [2, '32'], cape: [2, '23'], robe: [1, '3'], bell: [4, '2301'], boots: [3, '201']};
@@ -138,7 +139,7 @@ class Game {
   has(p, id) { return p.sk.some(s => s.id === id); }
   async skill(p, n, txt, ts) { this.log(`${this.nm(p)}发动「${n}」${txt ? '：' + txt : ''}`, 'sk'); await this.ev('skill', {p, n, ts: ts || []}); }
   nm(p) { return `〔${p.n}〕`; }
-  cn(c) { return `【${CD.KINDS[c.k].n}${c.nat ? '·' + CD.NAT[c.nat] : ''}】${CD.SUITS[c.s]}${c.h}`; }
+  cn(c) { return `【${CD.KINDS[c.k].n}${c.nat ? '·' + CD.NAT[c.nat] : ''}】${CD.SUITS[c.s]}${CD.rank(c.h)}`; }
 
   /* ---------- 位置 ---------- */
   alive() { return this.ps.filter(p => p.alive); }
@@ -284,7 +285,7 @@ class Game {
   }
   /* 需要【闪身】时：先问铜镜甲，再问手牌 */
   async needDodge(t, title, pierce) {
-    if (t.eq.a?.k === 'mirror' && !pierce && await this.yes(t, title.replace('打出【闪身】？', '用【铜镜甲】判定？'), () => true)) { const f = await this.flip(t, '铜镜甲'); if (warm(f)) { this.log(`${this.nm(t)}视为打出【闪身】`); await this.ev('miss', {p: t}); return true; } }
+    if (t.eq.a?.k === 'mirror' && !pierce && await this.yes(t, title.replace('打出【闪身】？', '用【铜镜甲】判定？'), () => true)) { const f = await this.flip(t, '铜镜甲'); if (red(f)) { this.log(`${this.nm(t)}视为打出【闪身】`); await this.ev('miss', {p: t}); return true; } }
     const c = await this.respond(t, title, c => this.kind(t, c) === 'dodge', l => this.cheap(t, l)[0]); if (!c) return false;
     await this.take(t, c); await this.played(t, c, 'dodge', [], true); await this.settle(t, c); await this.ev('miss', {p: t}); return true;
   }
@@ -298,7 +299,7 @@ class Game {
     const res = [], w = () => src.eq.w?.k; let dmg = 1 + (o.dmg || 0); if (src.t.edge === 1) { src.t.edge = 2; dmg++; }
     for (const s of src.sk.slice()) if (s.onHitUse) dmg += await s.onHitUse(this, src, ts) || 0;
     let nat = o.cards?.length === 1 ? o.cards[0].nat : null; if (!nat && w() === 'fan' && await this.yes(src, '【赤羽扇】：将这张【突袭】变成火【突袭】？', () => ts.every(t => t.eq.a?.k !== 'robe' || true))) nat = 'F';
-    const col = o.cards?.length ? (o.cards.every(warm) ? 'warm' : o.cards.every(c => !warm(c)) ? 'cool' : null) : null;
+    const col = o.cards?.length ? (o.cards.every(red) ? 'red' : o.cards.every(c => !red(c)) ? 'black' : null) : null;
     for (const t of ts) {
       if (this.over || !src.alive) break; if (!t.alive) continue; this.harm(src, t, 1);
       await this.each(src, 'onAim', t); if (t.alive) await this.each(t, 'aimed', src); if (!t.alive || !src.alive) continue;
@@ -306,7 +307,7 @@ class Game {
       const mute = src.t.charm === t; if (mute) src.t.charm = null;
       if (o.cards?.length && ts.length === 1 && await this.anyA(t, 'void', src, 'hit')) { res.push(false); continue; }
       const pierce = w() === 'blade', arm = pierce ? null : t.eq.a?.k;
-      if ((arm === 'wood' && col === 'cool') || (arm === 'cape' && !nat)) { this.log(`${this.nm(t)}的【${CD.KINDS[arm].n}】令【突袭】无效`); await this.ev('block', {p: t}); res.push(false); continue; }
+      if ((arm === 'wood' && col === 'black') || (arm === 'cape' && !nat)) { this.log(`${this.nm(t)}的【${CD.KINDS[arm].n}】令【突袭】无效`); await this.ev('block', {p: t}); res.push(false); continue; }
       let hit = mute || !await this.needDodge(t, `${src.n}对你使用${nat ? CD.NAT[nat] : ''}【突袭】${dmg > 1 ? `（伤害 ${dmg}）` : ''}，打出【闪身】？`, pierce);
       if (!hit) { await this.each(src, 'onMiss', t); if (!src.alive || !t.alive || this.over) { res.push(false); continue; }
         if (w() === 'axe') { const l = this.cards(src).filter(c => c !== src.eq.w), cs = l.length < 2 ? [] : await this.chooseCards(src, {title: '【破岩斧】：弃两张牌，令【突袭】仍然造成伤害？', list: l, min: 2, max: 2, opt: true, ai: () => { const x = this.cheap(src, l).slice(0, 2); return this.att(src, t) >= .8 && (t.hp <= dmg || this.val(src, x[1]) < 4.5) ? x : []; }}); if (cs.length === 2) { await this.discard(src, cs); hit = true; } }
@@ -446,7 +447,7 @@ class Game {
       else if (k === 'tide' || k === 'din') { let s = 0; for (const t of sp.list) { const a = this.att(p, t); s += (a > 0 ? a : a * 1.2) * (t.hp <= 1 ? 2 : 1) * (t.eq.a?.k === 'cape' ? 0 : 1); } if (s > 1) go(60); }
       else if (k === 'lantern') { let v = 0; for (const t of sp.list) v -= Math.sign(this.att(p, t)) * (Math.abs(this.att(p, t)) >= .8 ? 1 : .2); if (v > .5) go(p.hp <= 2 ? 87 : 45); }
       else if (k === 'edge') { const h = p.hand.find(x => this.kind(p, x) === 'hit' && this.usable(p, x)); if (h && this.foes(p, this.spec(p, h, 'hit').list).length) go(56.5); }
-      else if (k === 'hit') { const g = f.filter(t => p.eq.w?.k === 'blade' || !((t.eq.a?.k === 'cape' && !c.nat && p.eq.w?.k !== 'fan') || (t.eq.a?.k === 'wood' && !warm(c)))); if (g[0]) go(55 - this.val(p, c) * .1, g.slice(0, sp.max)); }
+      else if (k === 'hit') { const g = f.filter(t => p.eq.w?.k === 'blade' || !((t.eq.a?.k === 'cape' && !c.nat && p.eq.w?.k !== 'fan') || (t.eq.a?.k === 'wood' && !red(c)))); if (g[0]) go(55 - this.val(p, c) * .1, g.slice(0, sp.max)); }
     }
     for (const s of this.actives(p)) if (this.skillOk(p, s)) { const a = s.act.ai(this, p); if (a) add(a.score, {skill: s.id, cards: a.cards || [], targets: a.targets || []}); }
     return best ? best[1] : {end: true};

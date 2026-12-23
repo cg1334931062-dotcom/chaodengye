@@ -1,7 +1,7 @@
 /* 二十名角色与技能。技能对象：文字 + 引擎钩子 + act（主动技：选牌、选目标、执行、电脑打法） */
 (function (root) {
 'use strict';
-const CD = root.CD, warm = CD.warm, SUITS = CD.SUITS, KINDS = CD.KINDS;
+const CD = root.CD, red = CD.red, SUITS = CD.SUITS, KINDS = CD.KINDS;
 const cheapest = (G, p, f, mx = 7) => G.cheap(p, p.hand.filter(f)).filter(c => G.val(p, c) < mx)[0];
 const cap = (p, k, n) => { p.v[k] = Math.min(n, (p.v[k] || 0) + 1); };
 const near = (G, p) => G.others(p).filter(t => G.can(p, t) && G.inR(p, t)), any = (G, p) => G.others(p).filter(t => G.can(p, t));
@@ -12,10 +12,10 @@ const add = (id, n, t, fac, no, hp, line, skills, x = {}) => { H[id] = {id, n, t
 add('axu', '阿絮', '巷口风筝匠', '法', '003', 3, '线在我手里，风在天上。', [
   {id: 'wind', n: '微笑', tag: '锁定技', d: '锁定技，当你造成或受到伤害后，你获得1枚“风”（至多2枚）。其他角色计算与你的距离+X（X为“风”数）。回合开始时，你移去所有“风”。',
     onDeal(G, p) { cap(p, 'wind', 2); }, onDamaged(G, p) { cap(p, 'wind', 2); }, far: (G, p) => p.v.wind || 0, prep(G, p) { p.v.wind = 0; }, badge: p => p.v.wind ? ['风', p.v.wind] : null},
-  {id: 'reel', n: '绽放', tag: '主动', d: '出牌阶段限一次，你可以将一张暖色手牌当无距离限制的【突袭】使用。若此【突袭】未造成伤害，结算结束后，你获得此牌。',
-    act: {can: (G, p) => !p.t.reel && (p.t.hits || 0) < G.hitLimit(p) && p.hand.some(warm), cards: {min: 1, max: 1, f: (G, p, c) => warm(c)}, targets: {min: 1, max: (G, p) => 1 + G.sum(p, 'hitTargets'), f: (G, p, t) => t !== p && G.can(p, t)},
+  {id: 'reel', n: '绽放', tag: '主动', d: '出牌阶段限一次，你可以将一张红色手牌当无距离限制的【突袭】使用。若此【突袭】未造成伤害，结算结束后，你获得此牌。',
+    act: {can: (G, p) => !p.t.reel && (p.t.hits || 0) < G.hitLimit(p) && p.hand.some(red), cards: {min: 1, max: 1, f: (G, p, c) => red(c)}, targets: {min: 1, max: (G, p) => 1 + G.sum(p, 'hitTargets'), f: (G, p, t) => t !== p && G.can(p, t)},
       async run(G, p, cs, ts) { p.t.reel = 1; await G.skill(p, '绽放', '', ts); await G.use(p, cs[0], ts, {as: 'hit', keep: r => r && !r.some(Boolean)}); },
-      ai(G, p) { const c = cheapest(G, p, warm, p.hp < p.max ? 8 : 99), t = G.foes(p, any(G, p))[0]; return c && t && {score: 56, cards: [c], targets: [t]}; }}}
+      ai(G, p) { const c = cheapest(G, p, red, p.hp < p.max ? 8 : 99), t = G.foes(p, any(G, p))[0]; return c && t && {score: 56, cards: [c], targets: [t]}; }}}
 ]);
 
 add('ali', '阿璃', '寒夜琉璃匠', '法', '014', 2, '碎了也好看，才是好琉璃。', [
@@ -43,7 +43,7 @@ add('jiugao', '钟九皋', '一声破晓', '战', '020', 4, '一声比一声高�
     act: {can: (G, p) => p.v.bell >= 3 && !p.t.climb, targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t)},
       async run(G, p, cs, ts) { p.t.climb = 1; p.v.bell = 0; await G.skill(p, '一骑', '', ts); await G.attack(p, ts, {dmg: 1}); },
       ai(G, p) { const t = G.foes(p, any(G, p))[0]; return t && {score: 130, targets: [t]}; }}},
-  {id: 'alarm', n: '当千', tag: '响应', d: '每轮限一次，你可以将一张暖色手牌当【拨雾】使用。', asClear: (G, p, c) => !p.r.usedClear && c.k !== 'clear' && warm(c)}
+  {id: 'alarm', n: '当千', tag: '响应', d: '每轮限一次，你可以将一张红色手牌当【拨雾】使用。', asClear: (G, p, c) => !p.r.usedClear && c.k !== 'clear' && red(c)}
 ]);
 
 add('xiaying', '夏萤', '捕萤之人', '刺', '033', 4, '亮着的，都是我的路标。', [
@@ -101,11 +101,11 @@ add('keyuan', '柯远', '远海图师', '射', '044', 4, '图上没画的地方�
 ]);
 
 add('feizhan', '飞盏', '半空之盏', '射', '045', 3, '看好了，它会自己回来。', [
-  {id: 'throw', n: '馀晖', tag: '触发', d: '游戏开始时，你废除兵刃栏。你可以将一张兵刃牌当【突袭】使用或打出。你以此法使用或打出【突袭】后，或你使用的【突袭】造成伤害后，你于兵刃栏上放置1枚“日”标记。你每有1枚“日”标记，攻击范围便+1。',
+  {id: 'throw', n: '馀晖', tag: '触发', d: '游戏开始时，你废除武器栏。你可以将一张武器牌当【突袭】使用或打出。你以此法使用或打出【突袭】后，或你使用的【突袭】造成伤害后，你于武器栏上放置1枚“日”标记。你每有1枚“日”标记，攻击范围便+1。',
     start(G, p) { p.ban.w = 1; }, as: (G, p, c) => KINDS[c.k].slot === 'w' ? 'hit' : null, onUse(G, p, c, k) { if (KINDS[c.k].slot === 'w' && k === 'hit') p.v.reach = (p.v.reach || 0) + 1; }, onHit(G, p) { p.v.reach = (p.v.reach || 0) + 1; }, range: (G, p) => p.v.reach || 0, badge: p => ['日', p.v.reach || 0]},
   {id: 'freeze', n: '灼日', tag: '主动', d: '出牌阶段，你可以令一名其他角色进行判定，若判定牌的点数与你的攻击范围之和不小于13，其翻面（每名角色限一次）。',
     act: {can: (G, p) => G.others(p).some(t => !(p.t.fz || []).includes(t.i)), targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && !(p.t.fz || []).includes(t.i)},
-      async run(G, p, cs, ts) { const t = ts[0]; (p.t.fz = p.t.fz || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); const c = await G.flip(t, '灼日'), x = c.h + G.range(p); if (x >= 13) t.stun = !t.stun; G.log(`点数 ${c.h} 加攻击范围 ${G.range(p)} 等于 ${x}，${x >= 13 ? `${G.nm(t)}翻面` : '没有效果'}`); await G.ev('mark', {p: t}); },
+      async run(G, p, cs, ts) { const t = ts[0]; (p.t.fz = p.t.fz || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); const c = await G.flip(t, '灼日'), x = c.h + G.range(p); if (x >= 13) t.stun = !t.stun; G.log(`点数 ${CD.rank(c.h)} 加攻击范围 ${G.range(p)} 等于 ${x}，${x >= 13 ? `${G.nm(t)}翻面` : '没有效果'}`); await G.ev('mark', {p: t}); },
       ai(G, p) { const t = G.foes(p, any(G, p).filter(t => !t.stun && !(p.t.fz || []).includes(t.i))).sort((a, b) => b.hand.length - a.hand.length)[0]; return t && {score: 40, targets: [t]}; }}}
 ]);
 
@@ -159,11 +159,11 @@ add('lugeng', '陆更', '守夜更夫', '战', '005', 4, '灯灭一盏，就再�
 ]);
 
 add('shenxian', '沈线', '牵丝傀儡师', '法', '010', 3, '受伤的是它，疼的是我。', [
-  {id: 'bare', n: '雌雄', tag: '锁定技', d: '锁定技，若你的兵刃栏未被废除且为空，你视为装备【双股刃】。你与其他角色视为异性。',
+  {id: 'bare', n: '雌雄', tag: '锁定技', d: '锁定技，若你的武器栏未被废除且为空，你视为装备【双股刃】。你与其他角色视为异性。',
     range: (G, p) => p.eq.w || p.ban.w ? 0 : 1, noEquip: (G, p, c) => KINDS[c.k].slot === 'w', allSex: () => true, async onAim(G, p, t) { if (!p.eq.w && !p.ban.w) await G.twinAsk(p, t); }},
-  {id: 'twin', n: '比翼', tag: '触发', d: '出牌阶段限一次，当你使用【突袭】或普通计策牌（【借桨】除外）指定唯一目标后，你可以弃置一张与此牌颜色不同的手牌，为此牌额外指定一个目标。',
-    async extra(G, p, k, c, ts) { if (p.t.twin || G.cur !== p || k === 'borrow') return; const good = /dig|lantern|market/.test(k), l = p.hand.filter(x => warm(x) !== warm(c)), o = (k === 'dig' || k === 'market' ? any(G, p) : G.spec(p, c, k).list).filter(t => t !== ts[0]); if (!l.length || !o.length) return;
-      const pick = l => good ? l.filter(t => G.att(p, t) <= -.8)[0] : G.foes(p, l)[0], d = await G.respond(p, `「比翼」：弃置一张${warm(c) ? '冷' : '暖'}色手牌，为【${KINDS[k].n}】额外指定一个目标？`, x => l.includes(x), l => { const x = G.cheap(p, l)[0]; return G.val(p, x) < 5.3 && pick(o) ? x : null; }); if (!d) return;
+  {id: 'twin', n: '比翼', tag: '触发', d: '出牌阶段限一次，当你使用【突袭】或普通锦囊牌（【借桨】除外）指定唯一目标后，你可以弃置一张与此牌颜色不同的手牌，为此牌额外指定一个目标。',
+    async extra(G, p, k, c, ts) { if (p.t.twin || G.cur !== p || k === 'borrow') return; const good = /dig|lantern|market/.test(k), l = p.hand.filter(x => red(x) !== red(c)), o = (k === 'dig' || k === 'market' ? any(G, p) : G.spec(p, c, k).list).filter(t => t !== ts[0]); if (!l.length || !o.length) return;
+      const pick = l => good ? l.filter(t => G.att(p, t) <= -.8)[0] : G.foes(p, l)[0], d = await G.respond(p, `「比翼」：弃置一张${red(c) ? '黑' : '红'}色手牌，为【${KINDS[k].n}】额外指定一个目标？`, x => l.includes(x), l => { const x = G.cheap(p, l)[0]; return G.val(p, x) < 5.3 && pick(o) ? x : null; }); if (!d) return;
       const t = await G.chooseTarget(p, '「比翼」：选择额外目标', o, pick); p.t.twin = 1; await G.skill(p, '比翼', '额外指定' + t.n, [t]); await G.discard(p, [d]); return [t]; }},
   {id: 'double', n: '护主', tag: '触发', d: '当你于回合外受到伤害时，你可以选择一项，防止此伤害：①弃置一张装备牌并废除对应的装备栏；②失去〖雌雄〗或〖比翼〗。',
     async prevent(G, p, n) { if (G.cur === p) return; const e = G.cards(p).filter(c => KINDS[c.k].type === 'e' && !p.ban[KINDS[c.k].slot]), die = p.hp + p.shield - n <= 0, o = []; if (e.length) o.push(['e', '弃置一张装备牌并废除其栏位']); for (const s of p.sk) if (s.id === 'twin' || s.id === 'bare') o.push([s.id, `失去〖${s.n}〗`]); if (!o.length) return;
@@ -183,7 +183,7 @@ add('yanguan', '严关', '不闭之门', '辅', '027', 4, '过这道门，先过
 ]);
 
 add('luoqi', '骆七', '夜市庄家', '法', '029', 3, '下注前，先看看谁在坐庄。', [
-  {id: 'table', n: '纱缚', tag: '触发', d: '每轮限一次，其他角色的出牌阶段开始时，你可以与其拼点。若你赢，其获得你的拼点牌，然后你选择一名除其以外的角色，本阶段其使用牌或发动技能时只能选择其自身或该角色为目标；若你没赢，本阶段其使用【突袭】或指定唯一目标的普通计策牌时，可以额外指定你为目标。',
+  {id: 'table', n: '纱缚', tag: '触发', d: '每轮限一次，其他角色的出牌阶段开始时，你可以与其拼点。若你赢，其获得你的拼点牌，然后你选择一名除其以外的角色，本阶段其使用牌或发动技能时只能选择其自身或该角色为目标；若你没赢，本阶段其使用【突袭】或指定唯一目标的普通锦囊牌时，可以额外指定你为目标。',
     async seePlay(G, p, q) { const up = p.v.bet === 'lost'; if (q === p || (p.r.table || 0) >= (up ? 2 : 1) || !p.hand.length || !q.hand.length) return;
       const top = Math.max(...p.hand.filter(c => G.val(p, c) < 7).map(c => c.h), 0); if (!await G.yes(p, `对${q.n}发动「纱缚」，与其拼点？`, () => G.att(p, q) >= .8 && top + (up ? 3 : 0) >= 7 && (p.hand.length > 1 || !p.v.bet))) return;
       p.r.table = (p.r.table || 0) + 1; await G.skill(p, '纱缚', '与' + q.n + '拼点', [q]); const r = await G.contest(p, q), a = G.lastA;

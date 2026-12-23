@@ -1,7 +1,8 @@
 @font-face{font-family:Deng;src:url(font/deng.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Bi;src:url(font/bi.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hua;src:url(font/deng.woff2) format("woff2");font-display:swap;unicode-range:U+2660-2667}
 :root{color-scheme:dark;--ink:#14262b;--paper:#f3e6cc;--red:#d64f2c;--gold:#e6b653;--sea:#1d4650;--deep:#10272d;--line:#3a636b;--txt:#f1ead9;--dim:#b4c4c0;--d:0;
-  --dn:"Deng","Kaiti SC","STKaiti","KaiTi",serif;--bi:"Bi","Deng","KaiTi",serif;--ui:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
+  --dn:"Deng","Kaiti SC","STKaiti","KaiTi",serif;--bi:"Bi","Deng","KaiTi",serif;--ui:"Hua","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -93,8 +94,8 @@ h1,h2,h3,p{margin:0}
 .l-dmg{color:#ffa48a}.l-heal{color:#a8ecb9}.l-sk{color:#f3cf85}.l-die{color:#ff8763;font-weight:600}.l-turn,.l-round{color:var(--dim)}
 
 .card{position:relative;flex:none;width:88px;height:122px;border-radius:9px;background:var(--paper);color:var(--ink);box-shadow:0 3px 9px #0007;transition:transform .14s,filter .14s;user-select:none;text-align:center}
-.card .c1{position:absolute;left:6px;top:3px;line-height:1.05;text-align:center}.card .c1 b{display:block;font-size:21px}.card .c1 i{font:normal 17px var(--dn)}
-.s0{color:#bf3a22}.s1{color:#9a6518}.s2{color:#17617c}.s3{color:#2d6d4a}
+.card .c1{position:absolute;left:6px;top:3px;line-height:1.05;text-align:center}.card .c1 b{display:block;font-size:21px}.card .c1 i{font:normal 21px/1 var(--dn)}
+.s0,.s1{color:#c42f1d}.s2,.s3{color:#1d252b}
 .card svg{position:absolute;left:23px;top:24px;width:56px;height:56px}.card .cn{position:absolute;left:0;right:0;bottom:5px;font:400 20px var(--dn)}
 .card .nat{position:absolute;right:5px;top:5px;font:400 15px/20px var(--dn);width:20px;border-radius:50%;color:#fff;background:#d2481f}.card .nat.T{background:#4b57b5}.card.d{background:#dcdff0}.card.t{background:#e7ecdf}.card.e{background:#ead9b5}
 .card.back{background:var(--sea);border:5px solid var(--paper)}.card.back::after{content:"灯";font:400 42px/108px var(--dn);color:var(--gold)}
