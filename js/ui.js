@@ -12,12 +12,25 @@ const cardHTML = (c, x = '', tag = 'div', at = '') => `<${tag} class="card ${KIN
 const GEM = 'M13 6a5 5 0 1 0-6.5 4.8Q5.5 13 2 14.5 11 14 13 6z';
 const gems = h => `<span class="gems">${Array.from({length: h.max || h.hp}, (_, i) => `<svg viewBox="0 0 15 16" class="${i < h.hp ? '' : 'off'}"><path d="${GEM}"/></svg>`).join('')}</span>`;
 const faceHTML = h => `<span class="fac">${h.fac}</span>${gems(h)}<span class="side"><i>${h.title}</i><b>${h.n}</b></span>`;
-const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12, 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.portrait(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b><p>${s.d}</p></div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
+/* 技能文字：技能类别和分支名加粗，选项各占一行 */
+const skHTML = d => d.split('\n').map(t => `<p${/^[①②③]/.test(t) ? ' class="op"' : ''}>${t.replace(/^(锁定技|限定技|使命技|转换技|蓄力技(（\d\/\d）)?)|成功：|失败：|弦月：|赤月：/g, '<strong>$&</strong>').replace(/【.+?】|〖.+?〗/g, '<span class="nb">$&</span>')}</p>`).join('');
+const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12 + 12 * (s.d.split('\n').length - 1), 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.portrait(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
+/* 两端对齐：先让浏览器断行，再逐行撑满；行首行尾的全角标点让出半格，左右两边才是齐的 */
+function justify() {
+  for (const p of document.querySelectorAll('.hcard .sk p:not(.set)')) {
+    const em = parseFloat(getComputedStyle(p).fontSize), R = document.createRange(), L = []; if (!p.offsetWidth) continue; let y = -1e9;
+    for (const n of [...p.childNodes]) { const t = n.nodeType === 3 ? n : n.firstChild; for (let i = 0; i < t.data.length; i++) {
+      R.setStart(t, i); R.setEnd(t, i + 1); const b = R.getBoundingClientRect(), m = b.top + b.height / 2; if (m - y > em * .7) { L.push([]); y = m; } L[L.length - 1].push([t.data[i], n.nodeName === 'STRONG', b.width]); } }
+    const wide = c => c[2] > em * .9; p.classList.add('set');
+    p.innerHTML = L.map((l, i) => { const a = l[0], z = l[l.length - 1], st = (/[【（“]/.test(a[0]) && wide(a) ? 'margin-left:-.5em;' : '') + (/[，。；：、）】”]/.test(z[0]) && wide(z) && i < L.length - 1 ? 'margin-right:-.5em' : '');
+      return `<span style="${st}">${l.map(c => c[1] ? `<strong>${c[0]}</strong>` : c[0]).join('').replace(/<\/strong><strong>/g, '')}</span>`; }).join('');
+  }
+}
 const show = id => { document.body.classList.toggle('play', id !== 'home'); for (const s of ['home', 'pick', 'game']) $(s).hidden = s !== id; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- 首页与选角色 ---------- */
-$('scene').innerHTML = ART.scene();
+$('scene').innerHTML = ART.scene(); ART.load([...HERO_IDS.map(id => 'h-' + id), ...Object.keys(KINDS).map(k => 'c-' + k), 'back']);
 function home() {
   show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').textContent = n ? `已玩 ${n} 局，胜 ${w} 局` : '第一次玩？先看两分钟玩法说明。';
   for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); }; }
@@ -28,7 +41,7 @@ function pick() {
   for (const b of $('heroes').children) b.onclick = () => { opt.hero = b.dataset.id; for (const x of $('heroes').children) x.classList.toggle('on', x === b); info(); SND.fx('pick'); };
   info();
 }
-function info() { const h = HEROES[opt.hero]; $('heroInfo').innerHTML = `<div class="scr">${heroCard(h)}</div>` + '<button class="go">就选这位</button>'; $('heroInfo').firstChild.scrollTop = 0; $('heroInfo').lastChild.onclick = () => start(opt.hero); store.set('opt', opt); }
+function info() { const h = HEROES[opt.hero]; $('heroInfo').innerHTML = `<div class="scr">${heroCard(h)}</div>` + '<button class="go">就选这位</button>'; $('heroInfo').firstChild.scrollTop = 0; justify(); $('heroInfo').lastChild.onclick = () => start(opt.hero); store.set('opt', opt); }
 $('btnPick').onclick = () => { SND.init(); pick(); }; $('btnBack').onclick = home;
 $('btnRand').onclick = () => { opt.hero = HERO_IDS[Math.random() * HERO_IDS.length | 0]; pick(); };
 $('btnRules').onclick = rules; $('btnHelp').onclick = rules; $('btnCards').onclick = cards;
@@ -55,7 +68,7 @@ function detail(p) {
   const e = G.eqs(p).map(c => `<p><b>${KINDS[c.k].n}</b>：${KINDS[c.k].d}</p>`).join('');
   const st = []; if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[j.c.k].n}】`).join('')); if (p.link) st.push('横置'); if (p.stun) st.push('已翻面，跳过下个回合'); if (p.m.needle) st.push(`有一张${SUITS[p.m.needle.c.s]}花色的“弹”`); if (p.m.moon) st.push(`${p.m.moon} 枚“月”`); if (p.m.scrap) st.push('有“塔”'); if (p.m.tideCards?.length) st.push('有“潮”'); if (p.m.king?.length) st.push(`${p.m.king.length} 张“霸王”`); if (p.m.joy) st.push('“忘忧”：' + p.m.joy.map(c => G.cn(c)).join('、')); if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');
   const stash = p.sk.map(s => s.stash && s.stash(p)).filter(x => x && x[1]?.length && (x[2] || p === me));
-  modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><h2>${p.n}</h2><p>体力 ${Math.max(0, p.hp)}/${p.max}，护盾 ${p.shield}，手牌 ${p.hand.length} 张。${p.sex === 'f' ? '女' : '男'}性。${p !== me && p.alive && me.alive ? `与你距离 ${G.dist(me, p)}，攻击范围 ${G.range(p)}。` : `攻击范围 ${G.range(p)}。`}</p>${e ? '<h3>装备</h3>' + e : ''}${st.length ? `<h3>状态</h3><p>${st.join('；')}</p>` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}${X}</div></div>`, 'wide'); }
+  modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><h2>${p.n}</h2><p>体力 ${Math.max(0, p.hp)}/${p.max}，护盾 ${p.shield}，手牌 ${p.hand.length} 张。${p.sex === 'f' ? '女' : '男'}性。${p !== me && p.alive && me.alive ? `与你距离 ${G.dist(me, p)}，攻击范围 ${G.range(p)}。` : `攻击范围 ${G.range(p)}。`}</p>${e ? '<h3>装备</h3>' + e : ''}${st.length ? `<h3>状态</h3><p>${st.join('；')}</p>` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}${X}</div></div>`, 'wide'); justify(); }
 $('btnLog').onclick = () => { modal(`<h2>对局记录</h2><div class="logs"></div>${X}`); const d = $('sheet').querySelector('.logs'); for (const l of G.logs) { const p = document.createElement('p'); p.className = 'l-' + (l.cls || ''); p.textContent = l.s; d.append(p); } $('sheet').parentNode.scrollTop = 1e6; };
 $('btnQuit').onclick = () => { if (!G || G.over) { quit(); return; } modal(`<h2>离开这局？</h2><p>进度不会保留，也不计入战绩。</p><div class="row"><button data-x>继续玩</button><button class="ok" id="q1">离开</button></div>`); $('q1').onclick = quit; };
 function quit() { const r = req; if (G) { const g = G; G = null; g.over = g.over || {side: 'none', why: '离开'}; } req = null; $('modal').hidden = true; modalClose = null; if (r) r.resolve(r.none ?? null); home(); }
@@ -84,7 +97,7 @@ function start(heroId) {
   $('goo').onclick = () => { close(); SND.init(); g.run().catch(e => { console.error(e); if (g === G) modal(`<h2>对局出错了</h2><p>${String(e.message).replace(/[<&]/g, '')}</p><div class="row"><button class="ok" id="eh">回首页</button></div>`, '', null), $('eh').onclick = quit; }); };
   $('goo').focus();
 }
-function sky(f) { const r = document.documentElement.style; r.setProperty('--m', f); r.setProperty('--d', Math.max(0, (f - .55) / .45).toFixed(3)); }
+function sky(f) { const r = document.documentElement.style; r.setProperty('--d', Math.max(0, (f - .55) / .45).toFixed(3)); }
 
 /* ---------- 事件动画 ---------- */
 /* 颜色只有三种含义：harm 伤害与妨碍，help 帮助，gold 其他。箭头、目标框和结果标签都用同一套。 */
@@ -125,7 +138,7 @@ function stale() { if (now && (now.ph !== G.ph || now.turn !== G.turnNo)) { act(
 /* 群体牌结算到一半插进别的技能时，回到那张牌，已有的结果保留 */
 function back() { if (!base || now === base) return; const old = base.ch; act(base, true); for (const [p, x] of old) chip(p, ...x); }
 /* 台面：谁，用什么，对谁，结果如何 */
-const avatar = p => `<span class="av" data-i="${p.i}" style="--f:${FAC[p.h.fac]}"><span class="fc">${ART.portrait(p.h.id)}</span><em>${p === me ? '你' : p.n}</em></span>`;
+const avatar = p => `<span class="av" data-i="${p.i}" style="--f:${FAC[p.h.fac]}"><span class="fc">${ART.face(p.h.id)}</span><em>${p === me ? '你' : p.n}</em></span>`;
 function act(a, again) {
   const el = $('played'); if (!a) { now = null; el.innerHTML = ''; return; }
   now = a; a.ph = G.ph; a.turn = G.turnNo; a.ch = new Map(); a.id = (act.n = (act.n || 0) + 1);
@@ -221,7 +234,7 @@ function render() {
   if (!G) return; const s = state(), play = !!(req && req.t === 'play'), ar = aims(), busy = now && !play && !G.over, hit = new Map(busy && !(sel && sel.targets.length) ? now.ts.map(p => [p, now.tone]) : ar.map(x => [x[1], x[2]]));
   put($('clock'), G.round ? `<span>第 ${G.round} 轮</span><span class="of">牌堆 ${G.deck.length}</span>` : '入夜');
   const ph = $('phase'), at = PH.findIndex(x => x[0] === G.ph); ph.hidden = !G.cur || !!G.over;
-  if (!ph.hidden) { ph.classList.toggle('me', G.cur === me); put($('who'), `<div data-t="${G.turnNo}"><span class="fc" style="--f:${FAC[G.cur.h.fac]}">${ART.portrait(G.cur.h.id)}</span><b>${G.cur === me ? '你' : G.cur.n}的回合</b></div>`); [...$('steps').children].forEach((x, i) => { x.className = i === at ? 'on' : i < at ? 'done' : ''; }); }
+  if (!ph.hidden) { ph.classList.toggle('me', G.cur === me); put($('who'), `<div data-t="${G.turnNo}"><span class="fc" style="--f:${FAC[G.cur.h.fac]}">${ART.face(G.cur.h.id)}</span><b>${G.cur === me ? '你' : G.cur.n}的回合</b></div>`); [...$('steps').children].forEach((x, i) => { x.className = i === at ? 'on' : i < at ? 'done' : ''; }); }
   G.ps.forEach((p, i) => { const el = seats[i], role = p.shown || p === me ? p.role : guess[i], can = s.targets.includes(p), on = !!(sel && sel.targets.includes(p)), C = (n, v) => el.classList.toggle(n, !!v);
     C('dead', !p.alive); C('dying', p.alive && p.hp <= 0); C('can', can && !on); C('dim', p.alive && !can && p !== me && s.targets.length); C('src', busy && now.src === p && p.alive); for (const t of ['harm', 'help', 'gold']) C('to-' + t, p.alive && (hit.get(p) || (on ? 'gold' : '')) === t);
     const rl = el.querySelector('.role'); rl.className = 'role ' + (role || '') + (role && !p.shown && p !== me ? ' guess' : ''); put(rl, role ? ROLES[role].c : '？');
