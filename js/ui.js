@@ -22,7 +22,7 @@ const GEM = 'M13 6a5 5 0 1 0-6.5 4.8Q5.5 13 2 14.5 11 14 13 6z';
 const gems = h => `<span class="gems">${Array.from({length: h.max || h.hp}, (_, i) => `<svg viewBox="0 0 15 16" class="${i < h.hp ? '' : 'off'}"><path d="${GEM}"/></svg>`).join('')}</span>`;
 const faceHTML = h => `<span class="fac">${h.fac}</span>${gems(h)}<span class="side"><i>${h.title}</i><b>${h.n}</b></span>`;
 /* 技能文字：技能类别和分支名加粗，选项各占一行 */
-const skHTML = d => d.split('\n').map(t => `<p${/^[①②③]/.test(t) ? ' class="op"' : ''}>${t.replace(/^(锁定技|限定技|使命技|转换技|蓄力技(（\d\/\d）)?)|成功：|失败：|弦月：|赤月：/g, '<strong>$&</strong>')}</p>`).join('');
+const skHTML = d => d.split('\n').map(t => `<p${/^[①②③]/.test(t) ? ' class="op"' : ''}>${t.replace(/^(锁定技|限定技|使命技|转换技|蓄力技(（\d\/\d）)?)|成功：|失败：|弦月：|赤月：|^[阳阴]：/g, '<strong>$&</strong>')}</p>`).join('');
 const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12 + 12 * (s.d.split('\n').length - 1), 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
 /* 两端对齐：自己断行，挑各行最匀的断法，再把每行的富余摊到字间。各浏览器结果一致，字距不会忽大忽小 */
 const HEADNO = /[，。；：、！？）】”〗]/, TAILNO = /[【（“〖]/, ASCII = /[\w+\-/]/;
@@ -322,7 +322,7 @@ const TOUCH = matchMedia('(hover: none)').matches, KN = Object.fromEntries(Objec
 const SN = Object.fromEntries(Object.values(SK).map(k => [k.n, k.id])), TYPE = {b: '基本牌', t: '锦囊牌', d: '延时锦囊牌', e: '装备牌'};
 /* 文字里的牌名、技能名可以指着看说明；记录里再标出人名和花色 */
 function rich(t, log) {
-  t = t.replace(/【([^】·]+)(·.)?】([♠♥♦♣])?(10|[2-9AJQK])?/g, (m, n, x = '', u, r = '') => `<span class="kw"${KN[n] ? ` data-k="${KN[n]}"` : ''}>${log ? n + x : `【${n}${x}】`}${u ? `<b class="${/[♥♦]/.test(u) ? 'rd' : ''}">${u}${r}</b>` : ''}</span>${u ? '' : r}`).replace(/「([^」]+)」/g, (m, n) => SN[n] || KN[n] ? `<span class="kw sk1" data-${SN[n] ? 's' : 'k'}="${SN[n] || KN[n]}">${log ? n : m}</span>` : m);
+  t = t.replace(/【([^】·]+)(·.)?】([♠♥♦♣])?(10|[2-9AJQK])?/g, (m, n, x = '', u, r = '') => `<span class="kw"${KN[n] ? ` data-k="${KN[n]}"` : ''}>${log ? n + x : `【${n}${x}】`}${u ? `<b class="${/[♥♦]/.test(u) ? 'rd' : ''}">${u}${r}</b>` : ''}</span>${u ? '' : r}`).replace(/「([^」]+)」/g, (m, n) => { const sk = SN[n] || SN[n.split('·')[0]]; return sk || KN[n] ? `<span class="kw sk1" data-${sk ? 's' : 'k'}="${sk || KN[n]}">${log ? n : m}</span>` : m; });
   return log && G ? G.ps.reduce((a, p) => a.replace(new RegExp(`〔${p.n}〕|${p.n}(?![^<]*>)`, 'g'), `<b class="pn${p === me ? ' me' : ''}">${p === me ? '你' : p.n}</b>`), t) : t;
 }
 /* 提示里的牌名配小图，人名配头像，技能名配星标 */

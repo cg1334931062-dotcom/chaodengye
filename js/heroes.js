@@ -136,10 +136,13 @@ add('wutie', '吴铁', '收旧货的', '辅', '047', 3, '破铜烂铁，到我�
 ], {max: 6});
 
 add('shigong', '石拱', '抬锚汉子', '辅', '048', 4, '站我后头，浪打不着你。', [
-  {id: 'brace', n: '守护', tag: '主动', d: '出牌阶段限一次，你可以弃置两张手牌，令你和一名其他角色各获得1点护盾值。',
-    act: {can: (G, p) => !p.t.brace && p.hand.length >= 2, cards: {min: 2, max: 2, f: () => true}, targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t)},
-      async run(G, p, cs, ts) { p.t.brace = 1; await G.skill(p, '守护', '', ts); await G.discard(p, cs); G.help(p, ts[0], .8); await G.addShield(p, 1); await G.addShield(ts[0], 1); if (G.has(p, 'heave')) cap(p, 'force', 4); },
-      ai(G, p) { const t = G.pals(p).filter(t => G.can(p, t))[0]; return t && p.hand.length > p.hp && p.hand.length >= 3 && {score: 11, cards: G.cheap(p, p.hand).slice(0, 2), targets: [t]}; }}},
+  {id: 'brace', n: '守护', tag: '触发', d: '结束阶段开始时，你可以弃置两张手牌，令你和一名其他角色各获得1点护盾值。',
+    async end(G, p) {
+      const l = any(G, p); if (p.hand.length < 2 || !l.length || !p.alive || G.over) return; const pal = () => G.pals(p).find(t => l.includes(t) && t.shield < 5);
+      const cs = await G.chooseCards(p, {title: '「守护」：弃置两张手牌，令你和一名其他角色各获得 1 点护盾？', list: p.hand, min: 2, max: 2, opt: true, ai: () => { const c = G.cheap(p, p.hand).slice(0, 2); return pal() && p.hand.length >= 3 && c.every(x => G.val(p, x) < 4) ? c : []; }}); if (cs.length < 2) return;
+      const t = await G.chooseTarget(p, '「守护」：令谁也获得 1 点护盾？', l, () => pal() || l[0]); if (!t) return;
+      await G.skill(p, '守护', '', [t]); await G.discard(p, cs); G.help(p, t, .8); await G.addShield(p, 1); await G.addShield(t, 1); if (G.has(p, 'heave')) cap(p, 'force', 4);
+    }},
   {id: 'heave', n: '狂兽', tag: '蓄力技', d: '蓄力技（0/4），当你造成伤害、受到伤害或发动〖守护〗后，你获得1点蓄力点。出牌阶段限一次，你可以消耗4点蓄力点，将护盾值增加至3点，本阶段你使用【突袭】无距离限制且可多使用一张【突袭】。',
     onDeal(G, p) { cap(p, 'force', 4); }, onDamaged(G, p) { cap(p, 'force', 4); }, badge: p => ['蓄力', p.v.force || 0],
     act: {can: (G, p) => p.v.force >= 4 && !p.t.heave, async run(G, p) { p.t.heave = 1; p.v.force = 0; await G.skill(p, '狂兽'); await G.addShield(p, 3, Math.max(3, p.shield)); p.t.far = 1; p.t.moreHit = (p.t.moreHit || 0) + 1; }, ai: () => ({score: 57})}}
@@ -248,6 +251,27 @@ add('bixiang', '毕响', '车队鞭手', '射', '006', 4, '别吵，让我响完
     async seeDamage(G, p, t, src) { if (t === p || src === p || G.cur === p || !t.alive || !G.can(p, t)) return;
       const c = await G.respond(p, `「飞炮」：${t.n}受到伤害，对其使用一张【突袭】？`, c => G.kind(p, c) === 'hit', l => { const a = t.eq.a?.k, ok = l.filter(c => p.eq.w?.k === 'blade' || !(a === 'cape' && !c.nat && p.eq.w?.k !== 'fan' || a === 'wood' && !red(c))); return G.att(p, t) >= .8 && ok.length ? G.cheap(p, ok)[0] : null; });
       if (c && t.alive) { await G.skill(p, '飞炮', '', [t]); await G.use(p, c, [t], {as: 'hit', free: true}); } }}
+]);
+
+add('ancheng', '安澄', '醒茶掌柜', '辅', '007', 4, '喝完这杯，再说累不累。', [
+  {id: 'dream', n: '梦蝶', tag: '转换技', d: '转换技，每轮限两次，一名角色的回合开始时，你可以：\n阳：若其判定区里有牌，你获得其一张牌，否则你摸一张牌。\n阴：弃置一张手牌，令其获得1点护盾。',
+    badge: p => [p.v.yin ? '阴' : '阳', ''],
+    async seePrep(G, p, q) {
+      if ((p.r.dream || 0) >= 2) return; const who = q === p ? '你' : q.n, done = () => { p.r.dream = (p.r.dream || 0) + 1; p.v.yin = !p.v.yin; };
+      if (p.v.yin) { const [c] = await G.chooseCards(p, {title: `「梦蝶·阴」：弃置一张手牌，令${who}获得 1 点护盾？（${who}的回合开始）`, list: p.hand, min: 1, max: 1, opt: true, ai: () => { const [x] = G.cheap(p, p.hand); return x && q.shield < 5 && (q === p ? p.hand.length > 1 : G.att(p, q) <= -.8) && G.val(p, x) < 4 ? [x] : []; }});
+        if (!c) return; done(); await G.skill(p, '梦蝶·阴', '', [q]); await G.discard(p, [c]); if (q !== p) G.help(p, q, .5); await G.addShield(q, 1); return; }
+      if (!q.judge.length) { if (!await G.yes(p, `「梦蝶·阳」：摸一张牌？（${who}的回合开始）`, () => true)) return; done(); await G.skill(p, '梦蝶·阳'); await G.draw(p, 1); return; }
+      if (!(q === p ? G.eqs(p) : G.cards(q)).length || !await G.yes(p, `「梦蝶·阳」：获得${q === p ? '自己装备区' : q.n}的一张牌？（${who}的回合开始）`, () => q !== p && G.att(p, q) > -.3)) return;
+      done(); await G.skill(p, '梦蝶·阳', '', [q]); const c = q === p ? (await G.chooseCards(p, {title: '「梦蝶·阳」：收回哪张装备？', list: G.eqs(p), min: 1, max: 1, ai: () => [G.eqs(p)[0]]}))[0] : await G.pickFrom(p, q, `「梦蝶·阳」：获得${q.n}的一张牌`);
+      if (c) { if (q !== p) G.harm(p, q, .5); await G.steal(p, q, c); }
+    }},
+  {id: 'awaken', n: '天人', tag: '限定技', d: '限定技，你的回合开始时，你可以选择至多三名角色，令其各复原角色牌并获得1点护盾，然后你获得这些角色判定区里的所有牌。',
+    async prep(G, p) {
+      if (p.v.woke) return; const w = t => t.shield < 5 ? 1 + (t.stun ? 4 : 0) + (t.link ? .5 : 0) + t.judge.filter(j => j.c.k !== 'storm').length * 3 : 0, best = () => [p, ...G.pals(p)].sort((a, b) => w(b) - w(a)).slice(0, 3);
+      const ts = await G.chooseTargets(p, {title: '「天人」：选择至多三名角色，复原角色牌并各获得 1 点护盾，你获得其判定区里的牌', list: G.alive(), min: 1, max: 3, opt: true, ai: () => { const l = best(); return l.reduce((n, t) => n + w(t), 0) >= (p.hp <= 2 ? 1 : 4) || G.round >= 3 && l.length === 3 ? l : []; }});
+      if (!ts.length) return; p.v.woke = 1; await G.skill(p, '天人', '', ts); for (const t of ts) { if (t !== p) G.help(p, t, .8); t.stun = t.link = false; await G.ev('mark', {p: t}); await G.addShield(t, 1); }
+      for (const t of ts) for (const j of t.judge.slice()) await G.steal(p, t, j.c);
+    }}
 ]);
 
 for (const id of ['axu', 'ali', 'xiaying', 'shenxian', 'luoqi', 'baidu', 'fangyuan', 'songxiao', 'ruanxiang', 'guting']) H[id].sex = 'f';

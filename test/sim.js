@@ -14,6 +14,6 @@ require('../js/engine.js'); require('../js/heroes.js'); const CD = globalThis.CD
     const n = CD.makeDeck().length, u = new Set(l.map(c => c.id)); if (l.length !== n || u.size !== n) throw Error(`牌数不对 ${l.length}/${u.size}/${n} 第${G.turnNo}回合\n` + G.logs.slice(-12).map(x => x.s).join('\n')); }
   console.log('胜方', JSON.stringify(side), '平均轮数', (R / N).toFixed(1), '最长', long, '每局出局', (dead2 / N).toFixed(1), '失败', fail.length); fail.slice(0, 4).forEach(f => console.log(f));
   console.table(Object.entries(H).map(([n, h]) => ({n, 胜率: +(h.w / h.n * 100).toFixed(1), 场均伤害: +(h.d / h.n).toFixed(2)})).sort((a, b) => b.胜率 - a.胜率)); console.log(use);
-  for (const id of must) for (const s of CD.HEROES[id].skills) console.log(`${CD.HEROES[id].n}「${s.n}」`, use[s.n] ? `发动 ${use[s.n]} 次` : '没有发动记录');
+  for (const id of must) for (const s of CD.HEROES[id].skills) { const n = Object.keys(use).reduce((a, k) => a + (k === s.n || k.startsWith(s.n + '·') ? use[k] : 0), 0); console.log(`${CD.HEROES[id].n}「${s.n}」`, n ? `发动 ${n} 次` : '没有发动记录'); }
   process.exit(fail.length ? 1 : 0);
 })();
