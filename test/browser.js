@@ -1,8 +1,9 @@
 // 浏览器冒烟测试：像玩家一样随机点按，查界面报错和卡住。需要 playwright。node test/browser.js 局数 截图目录 [角色id…]（写了角色就只选其开局）
-const {chromium} = require('playwright'), path = require('path'); const url = 'file://' + path.resolve(__dirname, '../index.html');
+const {chromium} = require('playwright'), path = require('path'); const fs = require('fs'), root = path.resolve(__dirname, '..'), TY = {html: 'text/html', css: 'text/css', js: 'text/javascript', webp: 'image/webp', woff2: 'font/woff2'}; let url; // 起一个本地服务，和线上一样走 http
+const web = require('http').createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, {'content-type': TY[f.split('.').pop()] || 'text/plain'}); r.end(b); }); }).listen(0);
 require('../js/engine.js'); const ids = require('../js/heroes.js').HERO_IDS;
 (async () => {
-  const N = +process.argv[2] || 6, only = process.argv.slice(4).map(x => ids.indexOf(x)), who = i => only.length ? only[i % only.length] : i * 7 % ids.length, dir = process.argv[3]; const br = await chromium.launch(); let bad = 0; const tot = {};
+  const N = +process.argv[2] || 6, only = process.argv.slice(4).map(x => ids.indexOf(x)), who = i => only.length ? only[i % only.length] : i * 7 % ids.length, dir = process.argv[3]; url = `http://localhost:${web.address().port}/`; const br = await chromium.launch(); let bad = 0; const tot = {};
   const one = async i => {
     const mob = i % 3 === 2, pg = await br.newPage({viewport: mob ? {width: 390, height: 780} : i % 3 ? {width: 1280, height: 720} : {width: 1440, height: 900}}); const errs = [];
     pg.on('pageerror', e => errs.push(e.stack)); pg.on('console', m => m.type() === 'error' && errs.push(m.text()));
