@@ -170,10 +170,15 @@ class Game {
   can(p, t) { return !p.t.only || p.t.only.includes(t); }
 
   /* ---------- 牌的移动 ---------- */
+  /* 要从牌堆拿 n 张牌：两堆加起来不够就平局（三国杀规则），一张也不拿 */
+  need(n) {
+    if (this.over) return false; if (this.deck.length + this.disc.length >= n) return true;
+    this.over = {side: 'draw', why: `牌堆和弃牌堆加起来不够 ${n} 张牌，平局`}; return false;
+  }
   top() { if (!this.deck.length) { this.deck = this.shuffle(this.disc); this.disc = []; } return this.deck.pop() || null; }
   async draw(p, n, quiet) {
-    if (!p.alive || n <= 0) return; let k = 0; for (let i = 0; i < n; i++) { const c = this.top(); if (c) { p.hand.push(c); k++; } }
-    if (!quiet) this.log(`${this.nm(p)}摸 ${k} 张牌`); await this.ev('draw', {p, n: k});
+    if (!p.alive || n <= 0 || !this.need(n)) return; for (let i = 0; i < n; i++) p.hand.push(this.top());
+    if (!quiet) this.log(`${this.nm(p)}摸 ${n} 张牌`); await this.ev('draw', {p, n});
   }
   give(p, c) { if (!c) return; if (p.alive) p.hand.push(c); else this.disc.push(c); }
   /* 把牌拿离角色，不进弃牌堆 */
@@ -184,7 +189,7 @@ class Game {
     return null;
   }
   async discard(p, cs) { cs = cs.filter(Boolean); if (!cs.length) return; for (const c of cs) { this.disc.push(c); await this.take(p, c); } if (p.alive && !this.inDiscard) await this.each(p, 'onDiscard', cs.length); this.log(`${this.nm(p)}弃掉${cs.map(c => this.cn(c)).join('、')}`); await this.ev('discard', {p, cs}); }
-  async flip(p, why) { const c = this.top() || {k: 'hit', s: 2, h: 6, id: -1}; if (c.id >= 0) this.disc.push(c); this.log(`${this.nm(p)}进行「${why}」判定：${this.cn(c)}`); await this.ev('flip', {p, c, why}); return c; }
+  async flip(p, why) { if (!this.need(1)) return {k: 'hit', s: 2, h: 1, id: -1}; /* 平局了，给张假牌让调用处走完 */ const c = this.top(); this.disc.push(c); this.log(`${this.nm(p)}进行「${why}」判定：${this.cn(c)}`); await this.ev('flip', {p, c, why}); return c; }
   async steal(p, t, c) { await this.take(t, c); this.give(p, c); }
 
   /* ---------- 体力 ---------- */
@@ -353,7 +358,7 @@ class Game {
   async tactic(p, c, k, ts) {
     const bad = !/dig|lantern|market/.test(k);
     if (DELAY.test(k)) { const t = ts[0]; if (t !== p) { this.harm(p, t, .7); if (await this.anyA(t, 'void', p, k)) return; } if (!t.alive) return; t.judge.push({c}); c.held = true; await this.ev('mark', {p: t}); return; }
-    let pool = null; if (k === 'market') { pool = []; for (let i = 0; i < this.alive().length; i++) { const x = this.top(); if (x) pool.push(x); } this.log('【开市】亮出 ' + pool.map(x => this.cn(x)).join('、')); await this.ev('pool', {p, cs: pool.slice()}); }
+    let pool = null; if (k === 'market') { const n = this.alive().length; if (!this.need(n)) return; pool = Array.from({length: n}, () => this.top()); this.log('【开市】亮出 ' + pool.map(x => this.cn(x)).join('、')); await this.ev('pool', {p, cs: pool.slice()}); }
     for (const t of ts) {
       if (this.over || (!p.alive && !pool)) break; if (!t.alive) continue;
       if ((k === 'tide' || k === 'din') && t.eq.a?.k === 'cape') { this.log(`${this.nm(t)}的【蓑衣】令【${CD.KINDS[k].n}】无效`); continue; }
@@ -394,7 +399,7 @@ class Game {
     let noDraw = false;
     this.ph = 'judge'; if (!this.any(p, 'noJudge')) for (const j of p.judge.slice().reverse()) { // 判定阶段：后放的先判
       if (!p.alive || this.over) return; const c = j.c, i = p.judge.indexOf(j); if (i < 0) continue; p.judge.splice(i, 1); const off = await this.nullified(p, p, c.k, true); let away = true;
-      if (!off) { const f = await this.flip(p, CD.KINDS[c.k].n);
+      if (!off) { const f = await this.flip(p, CD.KINDS[c.k].n); if (this.over) { this.disc.push(c); return; }
         if (c.k === 'fog') { if (f.s !== 0) { skip = true; this.log(`${this.nm(p)}困在雾里，跳过出牌阶段`); } } else if (c.k === 'famine') { if (f.s !== 3) { noDraw = true; this.log(`${this.nm(p)}断了炊，跳过摸牌阶段`); } }
         else if (f.s === 2 && f.h >= 2 && f.h <= 9) { this.disc.push(c); await this.damage(p, 3, null, {nat: 'T'}); continue; } }
       if (c.k === 'storm') { const q = this.others(p).find(q => !q.judge.some(j => j.c.k === 'storm')) || p; q.judge.push({c}); away = false; this.log(`【滚雷】移到${this.nm(q)}处`); }

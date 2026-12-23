@@ -114,7 +114,7 @@ add('feizhan', '飞盏', '半空之盏', '射', '045', 3, '看好了，它会自
     start(G, p) { p.ban.w = 1; }, as: (G, p, c) => KINDS[c.k].slot === 'w' ? 'hit' : null, onUse(G, p, c, k) { if (KINDS[c.k].slot === 'w' && k === 'hit') p.v.reach = (p.v.reach || 0) + 1; }, onHit(G, p) { p.v.reach = (p.v.reach || 0) + 1; }, range: (G, p) => p.v.reach || 0, badge: p => ['日', p.v.reach || 0]},
   {id: 'freeze', n: '灼日', tag: '主动', d: '出牌阶段，你可以令一名其他角色进行判定，若判定牌的点数与你的攻击范围之和不小于13，其翻面（每名角色限一次）。',
     act: {can: (G, p) => G.others(p).some(t => !(p.t.fz || []).includes(t.i)), targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && !(p.t.fz || []).includes(t.i)},
-      async run(G, p, cs, ts) { const t = ts[0]; (p.t.fz = p.t.fz || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); const c = await G.flip(t, '灼日'), x = c.h + G.range(p); if (x >= 13) t.stun = !t.stun; G.log(`点数 ${CD.rank(c.h)} 加攻击范围 ${G.range(p)} 等于 ${x}，${x >= 13 ? `${G.nm(t)}翻面` : '没有效果'}`); await G.ev('mark', {p: t}); },
+      async run(G, p, cs, ts) { const t = ts[0]; (p.t.fz = p.t.fz || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); const c = await G.flip(t, '灼日'); if (G.over) return; const x = c.h + G.range(p); if (x >= 13) t.stun = !t.stun; G.log(`点数 ${CD.rank(c.h)} 加攻击范围 ${G.range(p)} 等于 ${x}，${x >= 13 ? `${G.nm(t)}翻面` : '没有效果'}`); await G.ev('mark', {p: t}); },
       ai(G, p) { const t = G.foes(p, any(G, p).filter(t => !t.stun && !(p.t.fz || []).includes(t.i))).sort((a, b) => b.hand.length - a.hand.length)[0]; return t && {score: 40, targets: [t]}; }}}
 ]);
 
