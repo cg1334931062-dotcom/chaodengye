@@ -5,6 +5,7 @@
   diff 清单.txt                  牌面清单和上次同步比，列出新卡、改过的卡（每行：id 修改时间 文件名）
   new 编号_原型名.png            按私有的对应表和设定集生成待填的 编号.json
   add 编号                       检查 编号.json，换牌名，写进 heroes.js、world.js（故事）和 rules.js
+  story 文案.json                换故事文字：世界观、地方、牌的来处、角色来历，写进 world.js；正文里换行就是分段，长短都行
   art 编号 [h|f]                 出两张图并压缩（环境变量 RK=密钥），切出放大图用来看手；加 h 或 f 是重画：h 两张都重画，f 只重画角色牌那张
   hands 编号                     放大图逐张看过、手都没问题后登记；没登记的 check 和 ship 都不放行
   check 编号 [编号…]             一次跑完所有检查
@@ -115,11 +116,44 @@ def add(no):
     f = GAME + '/js/heroes.js'; t = open(f, encoding='utf-8').read(); a = "for (const id of ['axu'"; assert t.count(a) == 1
     open(f, 'w', encoding='utf-8').write(t.replace(a, code + a))
     f = GAME + '/js/world.js'; t = open(f, encoding='utf-8').read(); a = '/* 新角色加在这一行上面 */'; assert t.count(a) == 1
-    open(f, 'w', encoding='utf-8').write(t.replace(a, f"tale('{s['id']}', '{s['地']}', '{s['心向']}', {q(s['来历'].rstrip('。') + '。')});\n{a}"))
+    open(f, 'w', encoding='utf-8').write(t.replace(a, f"tale('{s['id']}', '{s['地']}', '{s['心向']}', {q(s['来历'] if re.search('[。？！”]$', s['来历']) else s['来历'] + '。')});\n{a}"))
     f = GAME + '/test/rules.js'; t = open(f, encoding='utf-8').read(); i = t.rindex('(async () => { let bad')
     stub = ''.join(f"test('{s['名']}「{k['名']}」', async () => {{ const G = mk(['{s['id']}', ...H.slice(1, 4)]), [a, b] = G.ps; assert.fail('还没写'); }});\n" for k in s['技能'])
     open(f, 'w', encoding='utf-8').write(t[:i] + stub + t[i:])
     print('已写入 js/heroes.js、js/world.js（故事）和 test/rules.js。接着写技能逻辑（对照 docs/技能钩子.md）和测试，把“还没写”都换掉。')
+
+def story(src):
+    """文案.json 的结构：世界观、地方、牌的来处、角色{id: [名字, 来历]}。只换文字，版面不用动"""
+    D = load(src); W = D['世界观']; H = heroes()['H']; f = GAME + '/js/world.js'; t = open(f, encoding='utf-8').read()
+    text = lambda s: '\n'.join(x.strip() for x in ('\n'.join(s) if isinstance(s, list) else s).split('\n') if x.strip())
+    q = lambda s: "'" + text(s).replace('\\', '\\\\').replace("'", "\\'").replace('\n', '\\n') + "'"
+    def put(pat, rep):
+        nonlocal t; t, n = re.subn(pat, rep, t, flags=re.S | re.M)
+        if n != 1: die('world.js 里没找到要换的位置', pat)
+    rows = lambda l: ',\n    '.join('[' + ', '.join(map(q, x)) + ']' for x in l)
+    if bad := [f"{k} {v[0]}" for k, v in D['角色'].items() if k not in H or H[k]['n'] != v[0]]: die('文案里的角色和游戏对不上', bad)
+    for k, p in D['地方'].items(): put(rf"^(  {k}: \{{n: )'[^\n]*?'(, art.*?, )d: '[^\n]*'\}}", lambda m: f"{m[1]}{q(p['n'])}{m[2]}d: {q(p['d'])}, live: {q(p['live'])}, view: {q(p['view'])}}}")
+    kind = lambda k, n: f"i: {q(k[0])}, n: {q(n)}" if k[0] in ('dist', 'flip', 'hp', 'shield') else f"r: {q(k[0])}, n: {q(n)}" if k[0] in ('keeper', 'guard', 'snuff', 'loner') else 'k: [' + ', '.join(map(q, k)) + ']'
+    a, _, b = W['标题'].partition('，'); title = ', '.join(q(x) for x in ([a + '，', b] if b else [a]))
+    lore = f"""CD.LORE = {{
+  title: [{title}],
+  open: {q(W['开头'])},
+  facts: [{rows(W['facts'])}],
+  before: {q(W['旧事引子'])},
+  past: [{rows(W['past'])}],
+  night: {q(W['潮灯夜当晚'])},
+  sides: {{{(','+chr(10)+'    ').join(f"{k}: [{', '.join(map(q, v))}]" for k, v in W['sides'].items())}}},
+  out: {q(W['落灯'])},
+  askTitle: {q(W['asks标题'])},
+  asks: [{', '.join(map(q, W['asks']))}],
+  /* 牌的来处：写了 k 的配牌图，写了 r 的配身份徽记，写了 i 的配小图标 */
+  things: [{(','+chr(10)+'    ').join('{' + kind(k, n) + ', d: ' + q(d) + '}' for k, n, d in D['牌的来处'])}]
+}};
+"""
+    i, j = t.index('CD.LORE = {'), t.index('/* 每名角色：'); t = t[:i] + lore + t[j:]
+    for k, (n, s) in D['角色'].items(): put(rf"^(tale\('{k}', '[^']*', '[^']*', )'[^\n]*'\);", lambda m: f"{m[1]}{q(s)});")
+    open(f, 'w', encoding='utf-8').write(t); must(['node', '--check', 'js/world.js']); live = set(D['角色'])
+    print('已换好', len(live), '名角色和世界观的文字。' + (f"还是旧文字的角色：{'、'.join(H[k]['n'] for k in H if k not in live)}。" if live != set(H) else ''), '接着跑 test/rules.js 和 test/browser.js，再 ship。')
 
 HANDS = f'{DRAW}/待看手.json'
 def unseen(): return load(HANDS) if os.path.exists(HANDS) else []
@@ -241,6 +275,6 @@ def done(*a):
     save(STATE, st); save(MAP, mp); print('同步清单已更新，共', len(st['cards']), '张')
 
 if __name__ == '__main__':
-    c = {f.__name__: f for f in (setup, diff, new, add, art, hands, check, ship, done)}
+    c = {f.__name__: f for f in (setup, diff, new, add, story, art, hands, check, ship, done)}
     if len(sys.argv) < 2 or sys.argv[1] not in c: print(__doc__); sys.exit(1)
     c[sys.argv[1]](*sys.argv[2:])

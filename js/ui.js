@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, PLACES, HEARTS, LORE, TALES, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
+const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
 const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true}); SND.set(opt.sound); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
@@ -26,8 +26,14 @@ const skHTML = d => d.split('\n').map(t => `<p${/^[①②③]/.test(t) ? ' class
 const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12 + 12 * (s.d.split('\n').length - 1), 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
 /* 故事面：和角色牌一样大，下方的技能换成来历。pin 表示地名可以点，去看那个地方 */
 const HEART = {keeper: 1, snuff: 1, loner: 1}, heartIc = k => HEART[k] ? mark(k) : '<span class="mk q">?</span>';
+/* 故事文字（world.js）会越写越长，首页载完才取。字符串里的 \\n 是分段 */
+let PLACES, HEARTS, LORE, TALES, loreP = null;
+const lore = () => loreP ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = $('lore').href; s.onload = () => { ({PLACES, HEARTS, LORE, TALES} = CD); ok(); }; s.onerror = () => { loreP = null; no(new Error('故事没取到')); }; document.head.append(s); });
+const paras = s => s.split('\n').filter(Boolean).map(x => `<p>${x}</p>`).join('');
+/* 卡面上只放得下一小段：长的截断，点“读全文”看完整的 */
+const brief = id => { const s = TALES[id].past, long = s.length > 125 || s.includes('\n'); return `<div class="sx${long ? ' cut6' : ''}">${s.split('\n').filter(Boolean).join('')}</div>${long ? '<button class="more">读全文</button>' : ''}`; };
 const taleRows = (h, pin) => { const T = TALES[h.id], P = PLACES[T.at], [m, say] = HEARTS[T.heart], at = `<img src="${ART.src('w-' + P.art)}" alt=""><span><em>住在</em><b>${P.n}</b></span>`; return `<div class="tr">${pin ? `<button class="at" data-at="${T.at}" aria-label="去看${P.n}">${at}</button>` : `<div class="at">${at}</div>`}<div class="at">${heartIc(m)}<span><em>平时的心思</em><b>${say}</b></span></div></div>`; };
-const taleCard = (h, pin) => `<div class="hcard story" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt"><q>${h.line}</q><p>${TALES[h.id].past}</p>${taleRows(h, pin)}</div></div>`;
+const taleCard = (h, pin) => `<div class="hcard story" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt"><q>${h.line}</q>${brief(h.id)}${taleRows(h, pin)}</div></div>`;
 /* 两端对齐：自己断行，挑各行最匀的断法，再把每行的富余摊到字间。各浏览器结果一致，字距不会忽大忽小 */
 const HEADNO = /[，。；：、！？）】”〗]/, TAILNO = /[【（“〖]/, ASCII = /[\w+\-/]/;
 function justify() {
@@ -59,6 +65,7 @@ function fan() {
   for (const b of $('fan').children) b.onclick = () => { sel1 = b.dataset.h; fac = word = $('find').value = ''; browse(); };
 }
 addEventListener('load', () => {
+  wait(1200).then(lore).catch(() => {});
   for (const b of $('optR').children) b.firstChild.innerHTML = b.dataset.v ? ART.mark(b.dataset.v) : ic('dice'); fan();
   ART.load([...HERO_IDS.slice(0, 24).map(id => 'h-' + id), 'cards', 'marks', 'back']);
   if ('serviceWorker' in navigator && location.hostname.endsWith('.github.io')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => { // 头一回打开时，把已经下载的也存起来
@@ -101,17 +108,20 @@ function grid() {
 }
 function choose(id) { sel1 = id; for (const x of $('heroes').querySelectorAll('.hero')) { const on = x.dataset.id === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); if (on) { const b = $('heroes'), t = x.offsetTop - b.offsetTop; if (t < b.scrollTop || t + x.offsetHeight > b.scrollTop + b.clientHeight - 20) b.scrollTop = t - (b.clientHeight - x.offsetHeight) / 2; } } info(); }
 function info() {
-  const h = HEROES[sel1], st = all && side === 'tale'; $('heroInfo').innerHTML = `${all ? `<div class="wt" id="sideT">${[['card', '角色牌'], ['tale', '故事']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === side}">${n}</button>`).join('')}</div>` : ''}${st ? taleCard(h, true) : heroCard(h)}<div class="brief"><header><b>${h.n}</b><em>${h.title}</em>${all ? '' : '<button class="btnTale">故事</button>'}<button id="btnBig">${st ? '看大图' : '看角色牌'}</button></header>${st ? `<p>${TALES[h.id].past}</p>${taleRows(h, true)}` : h.skills.map(s => `<div><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}</div>${all ? '' : `<div class="acts"><button id="btnRand" class="alt">${ic('dice')}随机</button><button class="alt btnTale">${ic('book')}故事</button><button class="go">就选这位</button></div>`}`; justify();
+  const h = HEROES[sel1], st = all && side === 'tale'; if (st && !TALES) { lore().then(info, () => { side = 'card'; info(); }); return; }
+  $('heroInfo').innerHTML = `${all ? `<div class="wt" id="sideT">${[['card', '角色牌'], ['tale', '故事']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === side}">${n}</button>`).join('')}</div>` : ''}${st ? taleCard(h, true) : heroCard(h)}<div class="brief"><header><b>${h.n}</b><em>${h.title}</em>${all ? '' : '<button class="btnTale">故事</button>'}<button id="btnBig">${st ? '读故事' : '看角色牌'}</button></header>${st ? `${brief(h.id)}${taleRows(h, true)}` : h.skills.map(s => `<div><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}</div>${all ? '' : `<div class="acts"><button id="btnRand" class="alt">${ic('dice')}随机</button><button class="alt btnTale">${ic('book')}故事</button><button class="go">就选这位</button></div>`}`; justify();
   if (all) for (const b of $('sideT').children) b.onclick = () => { side = b.dataset.t; info(); };
   else $('heroInfo').querySelector('.go').onclick = () => start(sel1), $('btnRand').onclick = () => { const l = hits().filter(id => id !== sel1); if (l.length) choose(l[Math.random() * l.length | 0]); SND.fx('pick'); };
-  for (const b of $('heroInfo').querySelectorAll('.btnTale')) b.onclick = () => tale(sel1);
+  for (const b of $('heroInfo').querySelectorAll('.btnTale, .more')) b.onclick = () => tale(sel1);
   bindAt($('heroInfo')); $('btnBig').onclick = () => { if (st) { tale(sel1); return; } modal(heroCard(h) + X, 'solo'); justify(); };
 }
-/* 单独看一名角色的故事。给了 list 就能前后翻；开局后不能跳去地图，免得离开对局 */
-function tale(id, list = [id], pin = false) {
-  const i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length];
-  modal(taleCard(HEROES[id], pin) + `<div class="row">${list.length > 1 ? `<button id="tp" aria-label="上一名">‹ ${HEROES[to(-1)].n}</button><button id="tn" aria-label="下一名">${HEROES[to(1)].n} ›</button>` : ''}<button data-x>关闭</button></div>`, 'solo');
-  if (list.length > 1) { $('tp').onclick = () => tale(to(-1), list, pin); $('tn').onclick = () => tale(to(1), list, pin); ART.load([to(-1), to(1)].map(x => 'f-' + x)); }
+/* 读故事：左边立绘，右边正文，长短都行，正文自己滚动。给了 list 就能前后翻 */
+function tale(id, list = [id]) {
+  if (!TALES) { lore().then(() => tale(id, list), () => {}); return; }
+  const h = HEROES[id], i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length], many = list.length > 1;
+  modal(`<div class="read" tabindex="-1"><div class="pic" style="--f:${FAC[h.fac]}">${ART.full(id)}<span class="fac">${h.fac}</span></div><article><header><h2>${h.n}</h2><em>${h.title}</em></header><q>${h.line}</q>${paras(TALES[id].past)}${taleRows(h)}</article></div><div class="row">${many ? `<button id="tp" aria-label="上一名">‹ ${HEROES[to(-1)].n}</button><button id="tn" aria-label="下一名">${HEROES[to(1)].n} ›</button>` : ''}<button data-x>关闭</button></div>`, 'reader');
+  if (many) { $('tp').onclick = () => tale(to(-1), list); $('tn').onclick = () => tale(to(1), list); ART.load([to(-1), to(1)].map(x => 'f-' + x)); }
+  const el = $('sheet').querySelector(matchMedia('(max-width:820px)').matches ? '.read' : 'article'), more = () => el.classList.toggle('end', el.scrollTop + el.clientHeight > el.scrollHeight - 8); el.onscroll = more; more();
 }
 const bindAt = el => { for (const b of el.querySelectorAll('[data-at]')) b.onclick = () => { place = b.dataset.at; world('map'); }; };
 
@@ -119,6 +129,7 @@ const bindAt = el => { for (const b of el.querySelectorAll('[data-at]')) b.oncli
 let place = '港', cameFrom = 'home';
 const folk = k => HERO_IDS.filter(id => TALES[id].at === k);
 function world(tab) {
+  if (!TALES) { lore().then(() => world(tab), () => {}); return; }
   if ($('world').hidden) cameFrom = $('pick').hidden ? 'home' : 'pick'; show('world');
   $('wtabs').innerHTML = [['map', '九灯海'], ['past', '来龙去脉'], ['things', '牌的来处']].map(([k, n]) => `<button data-t="${k}" role="tab" aria-selected="${k === tab}">${n}</button>`).join(''); for (const b of $('wtabs').children) b.onclick = () => world(b.dataset.t);
   $('wbody').className = 'w-' + tab; $('wbody').innerHTML = WORLD[tab](); $('wbody').scrollTop = 0;
@@ -126,7 +137,7 @@ function world(tab) {
 }
 function placeInfo() {
   const P = PLACES[place], l = folk(place); for (const b of $('wmap').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.p === place);
-  $('wside').innerHTML = `<div class="pic"><img src="${ART.src('w-' + P.art)}" width="960" height="640" alt="${P.n}"><h2>${P.n}</h2></div><p>${P.d}</p><dl><dt>${place === '冢' ? '住着' : '靠什么过活'}</dt><dd>${P.live}</dd><dt>怎么看长灯</dt><dd>${P.view}</dd></dl><h3>${l.length ? '这里的人' : ''}</h3>${l.length ? `<div class="folk">${l.map(id => `<button data-id="${id}"><span class="fc" style="--f:${FAC[HEROES[id].fac]}">${ART.face(id)}</span>${HEROES[id].n}</button>`).join('')}</div>` : '<p class="none">这里的人还没有登场。</p>'}`; $('wside').scrollTop = 0;
+  $('wside').innerHTML = `<div class="pic"><img src="${ART.src('w-' + P.art)}" width="960" height="640" alt="${P.n}"><h2>${P.n}</h2></div>${paras(P.d)}<dl><dt>${place === '冢' ? '住着' : '靠什么过活'}</dt><dd>${P.live}</dd><dt>怎么看长灯</dt><dd>${P.view}</dd></dl><h3>${l.length ? '这里的人' : ''}</h3>${l.length ? `<div class="folk">${l.map(id => `<button data-id="${id}"><span class="fc" style="--f:${FAC[HEROES[id].fac]}">${ART.face(id)}</span>${HEROES[id].n}</button>`).join('')}</div>` : '<p class="none">这里的人还没有登场。</p>'}`; $('wside').scrollTop = 0;
   for (const b of $('wside').querySelectorAll('.folk button')) b.onclick = () => tale(b.dataset.id, l);
 }
 /* 长灯把水推开的剖面图 */
@@ -134,7 +145,7 @@ const wave = (x, w) => `<path d="M${x} 300${'q12.5-9 25 0t25 0'.repeat(w / 50)}"
 const CUT = `<svg class="cut" viewBox="0 0 800 460" role="img" aria-label="长灯把潮水推开，水涌进低处的村镇"><defs><radialGradient id="cg"><stop stop-color="#ffd98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs><rect width="800" height="460" fill="#0f2f38"/><circle cx="400" cy="130" r="210" fill="url(#cg)"/><path d="M0 460V400h70l24-30h120l36 60h20v30zM800 460V400h-70l-24-30H586l-36 60h-20v30z" fill="#2c5a58"/>${hut(104, 332, 'low')}${hut(168, 332, 'low')}${hut(580, 332, 'low')}${hut(644, 332, 'low')}<path d="M0 300h250v160H0zM550 300h250v160H550z" fill="#1f7f92" fill-opacity=".72"/>${wave(0, 250)}${wave(550, 250)}<path d="M250 460l26-180h248l26 180z" fill="#3d342c"/>${hut(292, 242, 'dry')}${hut(456, 242, 'dry')}<path d="M386 280l6-130h16l6 130z" fill="#dccda6"/><path d="M380 112h40v40h-40z" fill="#ffe6a3"/><path d="M368 112l32-30 32 30z" fill="#8f3a2c"/><path class="aw" d="M318 176q-92 12-126 82M482 176q92 12 126 82"/><path class="ah" d="M184 246l4 28 22-18zM616 246l-4 28-22-18z"/><g class="tx"><text x="400" y="334" class="y">长灯港</text><text x="400" y="380">港里是干的</text><text x="125" y="150" class="b">潮水绕开灯光</text><text x="675" y="150" class="b">潮水绕开灯光</text><text x="125" y="436">低处的村镇</text><text x="675" y="436">越淹越深</text></g></svg>`;
 const WORLD = {
   map: () => `<div class="wmapw"><div id="wmap"><img src="${ART.src('w-map')}" width="1200" height="900" alt="九灯海地图：长灯港在正中，八处环绕着它，灯冢在海底">${Object.entries(PLACES).map(([k, P]) => { const [x, y, w, h] = P.at; return `<button data-p="${k}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;--x:${P.tag || 50}%"><b>${P.n}</b></button>`; }).join('')}</div></div><aside id="wside"></aside>`,
-  past: () => `<article class="page"><h2>${LORE.title.map(x => `<span>${x}</span>`).join('')}</h2><p class="lead">${LORE.open}</p><div class="why">${CUT}<div>${LORE.facts.map(([n, d]) => `<p><b>${n}</b>${d}</p>`).join('')}</div></div><h3>九盏灯是怎么变成一盏的</h3><p>${LORE.before}</p><ol class="yrs">${LORE.past.map(([n, d]) => `<li><b>${n}</b><p>${d}</p></li>`).join('')}</ol><h3>潮灯夜当晚：八支签，四种心思</h3><p>${LORE.night}</p><div class="sd">${Object.entries(LORE.sides).map(([k, [a, b, c]]) => `<div style="--c:${RCOL[k]}">${mark(k)}<div><b>${ROLES[k].n}</b><p><em>想要</em>${a}</p><p><em>理由</em>${b}</p><p><em>难处</em>${c}</p></div></div>`).join('')}</div><p>${LORE.out}</p><h3>${LORE.askTitle}</h3><ul class="asks">${LORE.asks.map(a => `<li>${a}</li>`).join('')}</ul></article>`,
+  past: () => `<article class="page"><h2>${LORE.title.map(x => `<span>${x}</span>`).join('')}</h2><div class="lead">${paras(LORE.open)}</div><div class="why">${CUT}<div>${LORE.facts.map(([n, d]) => `<div class="ft"><b>${n}</b>${paras(d)}</div>`).join('')}</div></div><h3>九盏灯是怎么变成一盏的</h3>${paras(LORE.before)}<ol class="yrs${LORE.past.some(x => x[1].length > 140) ? ' long' : ''}">${LORE.past.map(([n, d]) => `<li><b>${n}</b>${paras(d)}</li>`).join('')}</ol><h3>潮灯夜当晚：八支签，四种心思</h3>${paras(LORE.night)}<div class="sd">${Object.entries(LORE.sides).map(([k, [a, b, c]]) => `<div style="--c:${RCOL[k]}">${mark(k)}<div><b>${ROLES[k].n}</b><p><em>想要</em>${a}</p><p><em>理由</em>${b}</p><p><em>难处</em>${c}</p></div></div>`).join('')}</div>${paras(LORE.out)}<h3>${LORE.askTitle}</h3><ul class="asks">${LORE.asks.map(a => `<li>${a}</li>`).join('')}</ul></article>`,
   things: () => `<article class="page"><h2>牌和规则，在故事里是什么</h2><div class="thg">${LORE.things.map(t => `<div><span class="pc2">${t.k ? t.k.map(k => ART.icon(k)).join('') : t.r ? mark(t.r) : `<i>${ic(t.i)}</i>`}</span><p><b>${t.n || t.k.map(k => KINDS[k].n).join('、')}</b>${t.d}</p></div>`).join('')}</div></article>`
 };
 $('btnWorld').onclick = () => world('map'); $('btnOut').onclick = () => { if (cameFrom === 'pick') browse(); else home(); };
@@ -196,7 +207,7 @@ function detail(p) {
   const e = G.eqs(p).map(c => `<div>${ART.icon(c.k)}<p><b>${KINDS[c.k].n}</b><em>${CD.SLOTS[KINDS[c.k].slot]}</em><br>${KINDS[c.k].d}</p></div>`).join('');
   const st = status(p);
   const stash = p.sk.map(s => s.stash && s.stash(p)).filter(x => x && x[1]?.length && (x[2] || p === me));
-  modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><header><h2>${p.n}</h2><div class="idn">${p.shown || p === me ? `${mark(p.role)}<b>${ROLES[p.role].n}</b>` : `<span class="mk">${ic('eye')}</span><b>身份未知</b>`}</div></header>${seatStats(p)}${e ? `<h3>装备</h3><div class="klist gear">${e}</div>` : ''}${st.length ? `<h3>状态</h3>${chips(st)}` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}<h3>故事</h3><p class="past">${TALES[p.h.id].past}</p>${taleRows(p.h)}${X}</div></div>`, 'wide'); justify(); }
+  modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><header><h2>${p.n}</h2><div class="idn">${p.shown || p === me ? `${mark(p.role)}<b>${ROLES[p.role].n}</b>` : `<span class="mk">${ic('eye')}</span><b>身份未知</b>`}</div></header>${seatStats(p)}${e ? `<h3>装备</h3><div class="klist gear">${e}</div>` : ''}${st.length ? `<h3>状态</h3>${chips(st)}` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}${TALES ? `<h3>故事</h3><div class="past">${brief(p.h.id)}</div>${taleRows(p.h)}` : ''}${X}</div></div>`, 'wide'); justify(); const b = $('sheet').querySelector('.more'); if (b) b.onclick = () => tale(p.h.id); }
 $('btnLog').onclick = logs;
 $('btnQuit').onclick = () => { if (!G || G.over) { quit(); return; } modal(say('leave', '离开这局？', `${G.round ? stats([['round', '已打', G.round + ' 轮'], ['ppl', '在场', `${G.alive().length}/${G.ps.length} 人`]]) : ''}<p>进度不会保留，也不计入战绩。</p>`, `<div class="row"><button data-x>继续玩</button><button class="ok" id="q1">离开</button></div>`)); $('q1').onclick = quit; };
 function quit() { const r = req; if (G) { const g = G; G = null; g.over = g.over || {side: 'none', why: '离开'}; } req = null; $('modal').hidden = true; modalClose = null; if (r) r.resolve(r.none ?? null); home(); }
