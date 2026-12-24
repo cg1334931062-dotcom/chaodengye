@@ -4,7 +4,7 @@
   setup                          准备画图目录，检查依赖
   diff 清单.txt                  牌面清单和上次同步比，列出新卡、改过的卡（每行：id 修改时间 文件名）
   new 编号_原型名.png            按私有的对应表和设定集生成待填的 编号.json
-  add 编号                       检查 编号.json，换牌名，写进 heroes.js 和 rules.js
+  add 编号                       检查 编号.json，换牌名，写进 heroes.js、world.js（故事）和 rules.js
   art 编号 [h|f]                 出两张图并压缩（环境变量 RK=密钥），切出放大图用来看手；加 h 或 f 是重画：h 两张都重画，f 只重画角色牌那张
   hands 编号                     放大图逐张看过、手都没问题后登记；没登记的 check 和 ship 都不放行
   check 编号 [编号…]             一次跑完所有检查
@@ -49,7 +49,7 @@ def forbidden():
     names = [n for r in load(MAP) for n in re.split(r'[（）]|原', r['原型']) if len(n) > 1 and n not in CONF.get('放行', [])]
     return set(names) | {k for k in CARDS if len(k) > 2 and k not in CONF.get('放行', [])} | set(CONF['禁词'])
 def heroes():
-    return json.loads(must(['node', '-e', "require('./js/engine.js');const C=require('./js/heroes.js');console.log(JSON.stringify({H:C.HEROES,K:Object.values(C.KINDS).map(k=>k.n)}))"]))
+    return json.loads(must(['node', '-e', "require('./js/engine.js');const C=require('./js/heroes.js');require('./js/world.js');console.log(JSON.stringify({H:C.HEROES,T:C.TALES,K:Object.values(C.KINDS).map(k=>k.n)}))"]))
 def spec(no):
     f = f'{HERE}/武将/{no}.json'
     return load(f) if os.path.exists(f) else die('没有', f, '，先跑 hero.py new')
@@ -80,7 +80,7 @@ def new(title):
     if r['状态'] == '已上线': die(f'{proto} 已经上线，是', r['角色'], '；改卡直接改 js/heroes.js')
     p = next(x for x in load(f'{ROOT}/worldbook/人物表.json') if x['名'] == r['角色']); f = f'{HERE}/武将/{no}.json'
     if os.path.exists(f): die('已经有', f)
-    save(f, {'编号': no, '原型': proto, '名': p['名'], '称号': p['称号'], '台词': p['台词'], '性别': p['性别'], '设定集定位': p['定位'], '样子': p['样子'], '来历': p['来历'],
+    save(f, {'编号': no, '原型': proto, '名': p['名'], '称号': p['称号'], '台词': p['台词'], '性别': p['性别'], '设定集定位': p['定位'], '样子': p['样子'], '地': p['地'], '来历': p['来历'], '心向': p['心向'],
       'id': '', '定位': '', '体力': 0, '上限': 0, '外形英文': '', '技能': [{'id': '', '名': '', '标签': '', '原文': ''}]})
     print('已生成', f, '\n对着牌面大图填：id（名字拼音）、定位、体力、上限、技能（原文逐字照抄，换行写 \\n）；外形英文按“样子”写一句。')
 
@@ -92,6 +92,8 @@ def add(no):
     for h in H.values():
         if h['no'] == no: bad.append(f"编号 {no} 已被 {h['n']} 用了")
         if h['n'] == s['名']: bad.append('重名')
+    for k in ('地', '来历', '心向'):
+        if not s.get(k): bad.append(f'没有「{k}」：从设定集抄进来')
     if s['定位'] not in list('法刺战射辅坦'): bad.append('定位只能是 法刺战射辅坦')
     if not 1 <= s['体力'] <= (s['上限'] or 9): bad.append('体力、上限没填对')
     if not s['技能'] or not s['技能'][0]['原文']: bad.append('技能没填')
@@ -111,10 +113,12 @@ def add(no):
     code = f"add('{s['id']}', '{s['名']}', '{s['称号']}', '{s['定位']}', '{no}', {s['体力']}, {q(s['台词'])}, [\n{body}\n]{', {' + ', '.join(x) + '}' if x else ''});\n\n"
     f = GAME + '/js/heroes.js'; t = open(f, encoding='utf-8').read(); a = "for (const id of ['axu'"; assert t.count(a) == 1
     open(f, 'w', encoding='utf-8').write(t.replace(a, code + a))
+    f = GAME + '/js/world.js'; t = open(f, encoding='utf-8').read(); a = '/* 新角色加在这一行上面 */'; assert t.count(a) == 1
+    open(f, 'w', encoding='utf-8').write(t.replace(a, f"tale('{s['id']}', '{s['地']}', '{s['心向']}', {q(s['来历'].rstrip('。') + '。')});\n{a}"))
     f = GAME + '/test/rules.js'; t = open(f, encoding='utf-8').read(); i = t.rindex('(async () => { let bad')
     stub = ''.join(f"test('{s['名']}「{k['名']}」', async () => {{ const G = mk(['{s['id']}', ...H.slice(1, 4)]), [a, b] = G.ps; assert.fail('还没写'); }});\n" for k in s['技能'])
     open(f, 'w', encoding='utf-8').write(t[:i] + stub + t[i:])
-    print('已写入 js/heroes.js 和 test/rules.js。接着写技能逻辑（对照 docs/技能钩子.md）和测试，把“还没写”都换掉。')
+    print('已写入 js/heroes.js、js/world.js（故事）和 test/rules.js。接着写技能逻辑（对照 docs/技能钩子.md）和测试，把“还没写”都换掉。')
 
 HANDS = f'{DRAW}/待看手.json'
 def unseen(): return load(HANDS) if os.path.exists(HANDS) else []
@@ -157,11 +161,15 @@ def check(*nos):
         if not h: bad.append(f"{s['名']} 不在 heroes.js 里"); continue
         got = (h['n'], h['title'], h['fac'], h['hp'], h.get('max') or h['hp'], h['line'], h['sex']); want = (s['名'], s['称号'], s['定位'], s['体力'], s['上限'] or s['体力'], s['台词'], 'f' if s['性别'] == '女' else 'm')
         if got != want: bad.append(f'{s["名"]} 资料对不上：{got} ≠ {want}')
+        if (t := D['T'].get(s['id'])) and s.get('地') and (t['at'], t['heart'], t['past'].rstrip('。')) != (s['地'], s['心向'], s['来历'].rstrip('。')): bad.append(f"{s['名']} 的故事和设定集不一致")
         for a, k in zip(h['skills'], s['技能']):
             if (a['n'], a['tag'], a['d']) != (k['名'], k['标签'], convert(k['原文'])): bad.append(f"{s['名']}「{k['名']}」的文字和牌面不一致")
             if not re.search(rf"^test\('{s['名']}.*「{k['名']}」", rules, re.M): bad.append(f"{s['名']}「{k['名']}」没有测试")
         if len(h['skills']) != len(s['技能']): bad.append(s['名'] + ' 技能数对不上')
+    world = open(GAME + '/js/world.js', encoding='utf-8').read(); live = {h['n'] for h in D['H'].values()}
+    if l := [p['名'] for p in load(f'{ROOT}/worldbook/人物表.json') if p['名'] not in live and p['名'] in world]: bad.append(f'故事里提到了还没登场的角色 {l}')
     for i in D['H']:
+        if i not in D['T']: bad.append(f"{D['H'][i]['n']} 没有故事，补进 js/world.js")
         for p in 'hf':
             if not os.path.exists(f'{GAME}/art/{p}-{i}.webp'): bad.append(f'缺图 art/{p}-{i}.webp')
     for f in must(['git', '-c', 'core.quotepath=off', 'ls-files', '-co', '--exclude-standard']).split('\n'):
@@ -193,8 +201,9 @@ def fonts():
     ft = f'{ROOT}/game-sync/'; must(['sh', 'build-font.sh', ft + 'LXGWWenKai-Medium.ttf', ft + 'MaShanZheng-Regular.ttf']); must(['sh', 'stamp.sh'])
     from fontTools.ttLib import TTFont
     out = []
-    for f, get in (('bi', lambda h: h['fac'] + h['title'] + h['n'] + ''.join(k['n'] for k in h['skills'])), ('deng', lambda h: h['line'] + ''.join(k['d'] for k in h['skills']))):
-        has = TTFont(f'{GAME}/font/{f}.woff2').getBestCmap()
+    T = heroes()['T']
+    for f, get in (('bi', lambda h: h['fac'] + h['title'] + h['n'] + ''.join(k['n'] for k in h['skills'])), ('deng', lambda h: h['line'] + ''.join(k['d'] for k in h['skills'])), ('shi', lambda h: T.get(h['id'], {}).get('past', ''))):
+        has = {**TTFont(f'{GAME}/font/{f}.woff2').getBestCmap(), **(TTFont(f'{GAME}/font/deng.woff2').getBestCmap() if f == 'shi' else {})}
         lost = sorted({c for h in heroes()['H'].values() for c in get(h) if ord(c) not in has and not c.isspace()})
         if lost: out.append(f'字体 {f} 缺字 {"".join(lost)}')
     return out

@@ -1,5 +1,5 @@
 // 摆好局面，逐条核对规则和技能
-require('../js/engine.js'); require('../js/heroes.js'); const CD = globalThis.CD, assert = require('assert');
+require('../js/engine.js'); require('../js/heroes.js'); require('../js/world.js'); const CD = globalThis.CD, assert = require('assert');
 let id = 1000; const C = (k, s = 2, h = 7, nat) => ({id: id++, k, s, h, ...(nat ? {nat} : {})});
 const T = []; const test = (n, f) => T.push([n, f]);
 // ans：按标题关键字给出回答；没匹配到就用电脑的判断
@@ -55,4 +55,5 @@ test('安澄「梦蝶」阳：判定区有牌时拿其一张牌，手牌、装�
   b.judge.push({c: f}); want = f; await k.seePrep(G, a, b); assert(a.hand.includes(f)); assert.equal(b.judge.length, 0); assert(a.v.yin); a.v.yin = false; c.judge.push({c: C('fog')}); c.hand = [h]; want = 'hand'; await k.seePrep(G, a, c); assert(a.hand.includes(h)); assert.equal(c.judge.length, 1);
   a.v.yin = false; a.r = {}; a.judge.push({c: g}); want = g; await k.seePrep(G, a, a); assert(a.hand.includes(g)); assert.equal(a.judge.length, 0); assert.equal(a.r.dream, 1); });
 test('安澄「天人」只能用一次', async () => { const G = mk(['ancheng', ...H.slice(1, 5)], [['天人', (p, r) => r.list.slice(0, 3)]]), [a, b, c, d] = G.ps, k = a.sk[1], f = C('fog'), g = C('famine'); a.judge.push({c: f}); b.judge.push({c: g}); b.stun = true; c.link = true; d.link = true; await k.prep(G, a); assert(!b.stun && !c.link && d.link); assert.deepEqual([a, b, c, d].map(p => p.shield), [1, 1, 1, 0]); assert.equal(a.judge.length + b.judge.length, 0); assert(a.hand.includes(f) && a.hand.includes(g)); await k.prep(G, a); assert.equal(a.shield, 1); });
+test('每名角色都有故事，地名和心思都写对了', () => { assert.deepEqual(Object.keys(CD.TALES).sort(), CD.HERO_IDS.slice().sort()); for (const [id, t] of Object.entries(CD.TALES)) assert(CD.PLACES[t.at] && CD.HEARTS[t.heart] && t.past.length > 15, id); assert.equal(Object.keys(CD.PLACES).length, 10); assert(CD.LORE.things.every(t => (t.k || []).every(k => CD.KINDS[k]))); });
 (async () => { let bad = 0; for (const [n, f] of T) try { await f(); } catch (e) { bad++; console.log('✗', n, '\n ', e.stack.split('\n').slice(0, 6).join('\n  ')); } console.log(`规则测试：${T.length - bad}/${T.length} 通过`); process.exit(bad ? 1 : 0); })();

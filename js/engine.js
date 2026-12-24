@@ -193,7 +193,7 @@ class Game {
   can(p, t) { return !p.t.only || p.t.only.includes(t); }
 
   /* ---------- 牌的移动 ---------- */
-  /* 要从牌堆拿 n 张牌：两堆加起来不够就平局（三国杀规则），一张也不拿 */
+  /* 要从牌堆拿 n 张牌：两堆加起来不够就平局，一张也不拿 */
   need(n) {
     if (this.over) return false; if (this.deck.length + this.disc.length >= n) return true;
     this.over = {side: 'draw', why: `牌堆和弃牌堆加起来不够 ${n} 张牌，平局`}; return false;

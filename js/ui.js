@@ -1,6 +1,6 @@
 (function () {
 'use strict';
-const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
+const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, PLACES, HEARTS, LORE, TALES, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
 const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true}); SND.set(opt.sound); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
@@ -8,7 +8,7 @@ let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipA
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : c.gift ? '<em class="nat G">赠</em>' : '';
 const RCOL = {keeper: '#a97a18', guard: '#2f8a69', snuff: '#b23a22', loner: '#6a5796'};
 /* 小图标：线条，跟着文字颜色走 */
-const IP = {book: 'M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14', hp: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', hand: 'M9 4h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 7v13h10', range: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6', dist: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', round: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2', ppl: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5.5a3 3 0 0 1 0 6M18 14.5c2.3.8 3.5 2.7 3.5 5.5', skill: 'M12 3l2.6 5.8 6.4.7-4.8 4.2 1.4 6.3L12 16.8 6.4 20l1.4-6.3L3 9.5l6.4-.7z', mark: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01', sword: 'M20 4L9 15M20 4h-4l-8 8M20 4v4l-8 8M5 12l7 7M8 16l-4 4', out: 'M4 11a8 8 0 1 1 16 0c0 2.6-1.2 4.2-3 5v4H7v-4c-1.8-.8-3-2.4-3-5zM9 10v2M15 10v2M12 17v3', flip: 'M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5', bolt: 'M13 2L5 13h6l-1 9 8-12h-6z', draw: 'M12 3v11M7 9.5l5 5 5-5M4 20h16', play: 'M12 21V9M7 13.5l5-5 5 5M4 4h16', drop: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', tap: 'M6 3l12 10h-6l3 7-3 1-3-7-3 3z', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21', key: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8', ok: 'M4 12l5 6L20 6', no: 'M5 5l14 14M19 5L5 19'};
+const IP = {map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', book: 'M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14', hp: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', hand: 'M9 4h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 7v13h10', range: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6', dist: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', round: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2', ppl: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5.5a3 3 0 0 1 0 6M18 14.5c2.3.8 3.5 2.7 3.5 5.5', skill: 'M12 3l2.6 5.8 6.4.7-4.8 4.2 1.4 6.3L12 16.8 6.4 20l1.4-6.3L3 9.5l6.4-.7z', mark: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01', sword: 'M20 4L9 15M20 4h-4l-8 8M20 4v4l-8 8M5 12l7 7M8 16l-4 4', out: 'M4 11a8 8 0 1 1 16 0c0 2.6-1.2 4.2-3 5v4H7v-4c-1.8-.8-3-2.4-3-5zM9 10v2M15 10v2M12 17v3', flip: 'M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5', bolt: 'M13 2L5 13h6l-1 9 8-12h-6z', draw: 'M12 3v11M7 9.5l5 5 5-5M4 20h16', play: 'M12 21V9M7 13.5l5-5 5 5M4 4h16', drop: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', tap: 'M6 3l12 10h-6l3 7-3 1-3-7-3 3z', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21', key: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8', ok: 'M4 12l5 6L20 6', no: 'M5 5l14 14M19 5L5 19'};
 const ic = k => `<svg class="ic i-${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IP[k]}"/></svg>`;
 const mark = (k, x = '') => `<span class="mk ${x}">${ART.mark(k)}</span>`, fc = p => `<span class="fc" style="--f:${FAC[p.h.fac]}">${ART.face(p.h.id)}</span>`;
 /* 身份目标画成图：打叉的是要击倒的，打勾的是要保住的 */
@@ -24,6 +24,10 @@ const faceHTML = h => `<span class="fac">${h.fac}</span>${gems(h)}<span class="s
 /* 技能文字：技能类别和分支名加粗，选项各占一行 */
 const skHTML = d => d.split('\n').map(t => `<p${/^[①②③]/.test(t) ? ' class="op"' : ''}>${t.replace(/^(锁定技|限定技|使命技|转换技|蓄力技(（\d\/\d）)?)|成功：|失败：|弦月：|赤月：|^[阳阴]：/g, '<strong>$&</strong>')}</p>`).join('');
 const heroCard = (h, own) => `<div class="hcard${h.skills.reduce((n, s) => n + s.d.length + 12 + 12 * (s.d.split('\n').length - 1), 0) > 225 ? ' dense' : ''}" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt">${h.skills.map(s => `<div class="sk${own && !own.includes(s) ? ' lost' : ''}"><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}<q>${h.line}</q><hr><footer><span>潮灯夜 · 原创 DIY</span><span>cdy-${h.no}</span></footer></div></div>`;
+/* 故事面：和角色牌一样大，下方的技能换成来历。pin 表示地名可以点，去看那个地方 */
+const HEART = {keeper: 1, snuff: 1, loner: 1}, heartIc = k => HEART[k] ? mark(k) : '<span class="mk q">?</span>';
+const taleRows = (h, pin) => { const T = TALES[h.id], P = PLACES[T.at], [m, say] = HEARTS[T.heart], at = `<img src="${ART.src('w-' + P.art)}" alt=""><span><em>住在</em><b>${P.n}</b></span>`; return `<div class="tr">${pin ? `<button class="at" data-at="${T.at}" aria-label="去看${P.n}">${at}</button>` : `<div class="at">${at}</div>`}<div class="at">${heartIc(m)}<span><em>平时的心思</em><b>${say}</b></span></div></div>`; };
+const taleCard = (h, pin) => `<div class="hcard story" style="--f:${FAC[h.fac]}">${ART.full(h.id)}${faceHTML(h)}<div class="txt"><q>${h.line}</q><p>${TALES[h.id].past}</p>${taleRows(h, pin)}</div></div>`;
 /* 两端对齐：自己断行，挑各行最匀的断法，再把每行的富余摊到字间。各浏览器结果一致，字距不会忽大忽小 */
 const HEADNO = /[，。；：、！？）】”〗]/, TAILNO = /[【（“〖]/, ASCII = /[\w+\-/]/;
 function justify() {
@@ -40,13 +44,13 @@ function justify() {
     p.classList.add('set'); p.innerHTML = h;
   }
 }
-const show = id => { document.body.classList.toggle('play', id !== 'home'); for (const s of ['home', 'pick', 'game']) $(s).hidden = s !== id; };
+const show = id => { document.body.classList.toggle('play', id !== 'home'); for (const s of ['home', 'pick', 'world', 'game']) $(s).hidden = s !== id; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- 首页与选角色 ---------- */
 $('scene').innerHTML = `<div>${ART.scene()}<i></i><i></i><i></i></div>`;
 /* 首页先出来，再在空闲时备好后面要用的图；离开屏幕的角色图滚到才取 */
-for (const [id, k] of [['btnRules', 'book'], ['btnHeroes', 'ppl'], ['btnCards', 'hand']]) $(id).insertAdjacentHTML('afterbegin', ic(k));
+for (const [id, k] of [['btnRules', 'book'], ['btnWorld', 'map'], ['btnHeroes', 'ppl'], ['btnCards', 'hand']]) $(id).insertAdjacentHTML('afterbegin', ic(k));
 /* 首页的一把角色牌：每次打开随机五名，职业尽量不同，点开看完整角色牌 */
 function fan() {
   const l = HERO_IDS.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; }
@@ -67,7 +71,7 @@ function home() {
 }
 /* 选将：先发身份，再从候选里选一名（规则在 engine.js 的 CD.draft）。左边是候选，右边是整张角色牌。
    deals 记着还没开打的发牌，返回再进来还是同一批，不能靠反复进出换候选 */
-const deals = {}; let deal = null, sel1 = '', all = false; // all：正在看全部角色，不是选将
+const deals = {}; let deal = null, sel1 = '', all = false, side = 'card'; // all：正在看全部角色，不是选将
 const NUM = ['', '一', '两', '三', '四', '五'];
 function draft() {
   const key = opt.n + opt.role, fresh = !deals[key];
@@ -97,10 +101,43 @@ function grid() {
 }
 function choose(id) { sel1 = id; for (const x of $('heroes').querySelectorAll('.hero')) { const on = x.dataset.id === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); if (on) { const b = $('heroes'), t = x.offsetTop - b.offsetTop; if (t < b.scrollTop || t + x.offsetHeight > b.scrollTop + b.clientHeight - 20) b.scrollTop = t - (b.clientHeight - x.offsetHeight) / 2; } } info(); }
 function info() {
-  const h = HEROES[sel1]; $('heroInfo').innerHTML = `${heroCard(h)}<div class="brief"><header><b>${h.n}</b><em>${h.title}</em><button id="btnBig">看角色牌</button></header>${h.skills.map(s => `<div><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}</div>${all ? '' : `<div class="acts"><button id="btnRand">${ic('dice')}随机</button><button class="go">就选这位</button></div>`}`; justify();
-  if (!all) $('heroInfo').querySelector('.go').onclick = () => start(sel1), $('btnRand').onclick = () => { const l = hits().filter(id => id !== sel1); if (l.length) choose(l[Math.random() * l.length | 0]); SND.fx('pick'); };
-  $('btnBig').onclick = () => { modal(heroCard(h) + X, 'solo'); justify(); };
+  const h = HEROES[sel1], st = all && side === 'tale'; $('heroInfo').innerHTML = `${all ? `<div class="wt" id="sideT">${[['card', '角色牌'], ['tale', '故事']].map(([k, n]) => `<button data-t="${k}" aria-pressed="${k === side}">${n}</button>`).join('')}</div>` : ''}${st ? taleCard(h, true) : heroCard(h)}<div class="brief"><header><b>${h.n}</b><em>${h.title}</em>${all ? '' : '<button class="btnTale">故事</button>'}<button id="btnBig">${st ? '看大图' : '看角色牌'}</button></header>${st ? `<p>${TALES[h.id].past}</p>${taleRows(h, true)}` : h.skills.map(s => `<div><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}</div>${all ? '' : `<div class="acts"><button id="btnRand" class="alt">${ic('dice')}随机</button><button class="alt btnTale">${ic('book')}故事</button><button class="go">就选这位</button></div>`}`; justify();
+  if (all) for (const b of $('sideT').children) b.onclick = () => { side = b.dataset.t; info(); };
+  else $('heroInfo').querySelector('.go').onclick = () => start(sel1), $('btnRand').onclick = () => { const l = hits().filter(id => id !== sel1); if (l.length) choose(l[Math.random() * l.length | 0]); SND.fx('pick'); };
+  for (const b of $('heroInfo').querySelectorAll('.btnTale')) b.onclick = () => tale(sel1);
+  bindAt($('heroInfo')); $('btnBig').onclick = () => { if (st) { tale(sel1); return; } modal(heroCard(h) + X, 'solo'); justify(); };
 }
+/* 单独看一名角色的故事。给了 list 就能前后翻；开局后不能跳去地图，免得离开对局 */
+function tale(id, list = [id], pin = false) {
+  const i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length];
+  modal(taleCard(HEROES[id], pin) + `<div class="row">${list.length > 1 ? `<button id="tp" aria-label="上一名">‹ ${HEROES[to(-1)].n}</button><button id="tn" aria-label="下一名">${HEROES[to(1)].n} ›</button>` : ''}<button data-x>关闭</button></div>`, 'solo');
+  if (list.length > 1) { $('tp').onclick = () => tale(to(-1), list, pin); $('tn').onclick = () => tale(to(1), list, pin); ART.load([to(-1), to(1)].map(x => 'f-' + x)); }
+}
+const bindAt = el => { for (const b of el.querySelectorAll('[data-at]')) b.onclick = () => { place = b.dataset.at; world('map'); }; };
+
+/* ---------- 世界故事：地图、来龙去脉、牌的来处。文字在 world.js ---------- */
+let place = '港', cameFrom = 'home';
+const folk = k => HERO_IDS.filter(id => TALES[id].at === k);
+function world(tab) {
+  if ($('world').hidden) cameFrom = $('pick').hidden ? 'home' : 'pick'; show('world');
+  $('wtabs').innerHTML = [['map', '九灯海'], ['past', '来龙去脉'], ['things', '牌的来处']].map(([k, n]) => `<button data-t="${k}" role="tab" aria-selected="${k === tab}">${n}</button>`).join(''); for (const b of $('wtabs').children) b.onclick = () => world(b.dataset.t);
+  $('wbody').className = 'w-' + tab; $('wbody').innerHTML = WORLD[tab](); $('wbody').scrollTop = 0;
+  if (tab === 'map') { for (const b of $('wmap').querySelectorAll('button')) b.onclick = () => { place = b.dataset.p; placeInfo(); SND.fx('pick'); }; placeInfo(); }
+}
+function placeInfo() {
+  const P = PLACES[place], l = folk(place); for (const b of $('wmap').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.p === place);
+  $('wside').innerHTML = `<div class="pic"><img src="${ART.src('w-' + P.art)}" width="960" height="640" alt="${P.n}"><h2>${P.n}</h2></div><p>${P.d}</p><dl><dt>${place === '冢' ? '住着' : '靠什么过活'}</dt><dd>${P.live}</dd><dt>怎么看长灯</dt><dd>${P.view}</dd></dl><h3>${l.length ? '这里的人' : ''}</h3>${l.length ? `<div class="folk">${l.map(id => `<button data-id="${id}"><span class="fc" style="--f:${FAC[HEROES[id].fac]}">${ART.face(id)}</span>${HEROES[id].n}</button>`).join('')}</div>` : '<p class="none">这里的人还没有登场。</p>'}`; $('wside').scrollTop = 0;
+  for (const b of $('wside').querySelectorAll('.folk button')) b.onclick = () => tale(b.dataset.id, l);
+}
+/* 长灯把水推开的剖面图 */
+const wave = (x, w) => `<path d="M${x} 300${'q12.5-9 25 0t25 0'.repeat(w / 50)}" class="wv"/>`, hut = (x, y, c) => `<g class="${c}"><path d="M${x} ${y}h52v38h-52z"/><path class="rf" d="M${x - 10} ${y}l36-28 36 28z"/><path class="wn" d="M${x + 19} ${y + 12}h14v14h-14z"/></g>`;
+const CUT = `<svg class="cut" viewBox="0 0 800 460" role="img" aria-label="长灯把潮水推开，水涌进低处的村镇"><defs><radialGradient id="cg"><stop stop-color="#ffd98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs><rect width="800" height="460" fill="#0f2f38"/><circle cx="400" cy="130" r="210" fill="url(#cg)"/><path d="M0 460V400h70l24-30h120l36 60h20v30zM800 460V400h-70l-24-30H586l-36 60h-20v30z" fill="#2c5a58"/>${hut(104, 332, 'low')}${hut(168, 332, 'low')}${hut(580, 332, 'low')}${hut(644, 332, 'low')}<path d="M0 300h250v160H0zM550 300h250v160H550z" fill="#1f7f92" fill-opacity=".72"/>${wave(0, 250)}${wave(550, 250)}<path d="M250 460l26-180h248l26 180z" fill="#3d342c"/>${hut(292, 242, 'dry')}${hut(456, 242, 'dry')}<path d="M386 280l6-130h16l6 130z" fill="#dccda6"/><path d="M380 112h40v40h-40z" fill="#ffe6a3"/><path d="M368 112l32-30 32 30z" fill="#8f3a2c"/><path class="aw" d="M318 176q-92 12-126 82M482 176q92 12 126 82"/><path class="ah" d="M184 246l4 28 22-18zM616 246l-4 28-22-18z"/><g class="tx"><text x="400" y="334" class="y">长灯港</text><text x="400" y="380">港里是干的</text><text x="125" y="150" class="b">潮水绕开灯光</text><text x="675" y="150" class="b">潮水绕开灯光</text><text x="125" y="436">低处的村镇</text><text x="675" y="436">越淹越深</text></g></svg>`;
+const WORLD = {
+  map: () => `<div class="wmapw"><div id="wmap"><img src="${ART.src('w-map')}" width="1200" height="900" alt="九灯海地图：长灯港在正中，八处环绕着它，灯冢在海底">${Object.entries(PLACES).map(([k, P]) => { const [x, y, w, h] = P.at; return `<button data-p="${k}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%;--x:${P.tag || 50}%"><b>${P.n}</b></button>`; }).join('')}</div></div><aside id="wside"></aside>`,
+  past: () => `<article class="page"><h2><span>灯把水推走，</span><span>水总得有地方去</span></h2><p class="lead">长灯亮着，长灯港就不会被淹；可被它推开的潮水，全涌进了别人家里。想守灯的和想灭灯的，谁都不是坏人。</p><div class="why">${CUT}<div>${LORE.facts.map(([n, d]) => `<p><b>${n}</b>${d}</p>`).join('')}</div></div><h3>九盏灯是怎么变成一盏的</h3><p>从前九处各有一盏老灯，潮水平分，谁家都湿一点，谁家都不会被淹。</p><ol class="yrs">${LORE.past.map(([n, d]) => `<li><b>${n}</b><p>${d}</p></li>`).join('')}</ol><h3>潮灯夜当晚：八支签，四种心思</h3><p>每年从各处来的人里抽出八个上灯楼。八支签里只有一支写了字，抽到的人就是掌灯人，要当众亮签；另外七支是空的，抽到的人想做什么，全在自己心里。小潮年只开五支签，就是五人局。</p><div class="sd">${Object.entries(LORE.sides).map(([k, [a, b, c]]) => `<div style="--c:${RCOL[k]}">${mark(k)}<div><b>${ROLES[k].n}</b><p><em>想要</em>${a}</p><p><em>理由</em>${b}</p><p><em>难处</em>${c}</p></div></div>`).join('')}</div><p>没有人会死在灯楼上。每人进场时提一盏小灯笼，火灭了叫“落灯”，按规矩退场、亮出自己的心思，第二年还能再来。</p><h3>没人说得清的三件事</h3><ul class="asks">${LORE.asks.map(a => `<li>${a}</li>`).join('')}</ul></article>`,
+  things: () => `<article class="page"><h2>牌和规则，在故事里是什么</h2><div class="thg">${LORE.things.map(t => `<div><span class="pc2">${t.k ? t.k.map(k => ART.icon(k)).join('') : t.r ? mark(t.r) : `<i>${ic(t.i)}</i>`}</span><p><b>${t.n || t.k.map(k => KINDS[k].n).join('、')}</b>${t.d}</p></div>`).join('')}</div></article>`
+};
+$('btnWorld').onclick = () => world('map'); $('btnOut').onclick = () => { if (cameFrom === 'pick') browse(); else home(); };
 $('find').oninput = () => { word = $('find').value.trim(); grid(); };
 $('btnPick').onclick = () => { SND.init(); draft(); }; $('btnHeroes').onclick = browse; $('btnBack').onclick = home;
 $('btnRules').onclick = rules; $('btnHelp').onclick = rules; $('btnCards').onclick = cards;
@@ -159,7 +196,7 @@ function detail(p) {
   const e = G.eqs(p).map(c => `<div>${ART.icon(c.k)}<p><b>${KINDS[c.k].n}</b><em>${CD.SLOTS[KINDS[c.k].slot]}</em><br>${KINDS[c.k].d}</p></div>`).join('');
   const st = status(p);
   const stash = p.sk.map(s => s.stash && s.stash(p)).filter(x => x && x[1]?.length && (x[2] || p === me));
-  modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><header><h2>${p.n}</h2><div class="idn">${p.shown || p === me ? `${mark(p.role)}<b>${ROLES[p.role].n}</b>` : `<span class="mk">${ic('eye')}</span><b>身份未知</b>`}</div></header>${seatStats(p)}${e ? `<h3>装备</h3><div class="klist gear">${e}</div>` : ''}${st.length ? `<h3>状态</h3>${chips(st)}` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}${X}</div></div>`, 'wide'); justify(); }
+  modal(`<div class="detail">${heroCard(p.h, p.sk)}<div><header><h2>${p.n}</h2><div class="idn">${p.shown || p === me ? `${mark(p.role)}<b>${ROLES[p.role].n}</b>` : `<span class="mk">${ic('eye')}</span><b>身份未知</b>`}</div></header>${seatStats(p)}${e ? `<h3>装备</h3><div class="klist gear">${e}</div>` : ''}${st.length ? `<h3>状态</h3>${chips(st)}` : ''}${stash.map(x => `<h3>${x[0]}</h3><div class="tray"><div class="cards">${x[1].map(c => cardHTML(c)).join('')}</div></div>`).join('')}<h3>故事</h3><p class="past">${TALES[p.h.id].past}</p>${taleRows(p.h)}${X}</div></div>`, 'wide'); justify(); }
 $('btnLog').onclick = logs;
 $('btnQuit').onclick = () => { if (!G || G.over) { quit(); return; } modal(say('leave', '离开这局？', `${G.round ? stats([['round', '已打', G.round + ' 轮'], ['ppl', '在场', `${G.alive().length}/${G.ps.length} 人`]]) : ''}<p>进度不会保留，也不计入战绩。</p>`, `<div class="row"><button data-x>继续玩</button><button class="ok" id="q1">离开</button></div>`)); $('q1').onclick = quit; };
 function quit() { const r = req; if (G) { const g = G; G = null; g.over = g.over || {side: 'none', why: '离开'}; } req = null; $('modal').hidden = true; modalClose = null; if (r) r.resolve(r.none ?? null); home(); }
