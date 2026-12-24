@@ -338,18 +338,10 @@ function curve(A, B, toMe, fromMe, walls, R, used, card) {
       c += len + turn * turn * 36 + Math.max(0, 34 - len) * 14; if (c < low) { low = c; best = pt; } } }
   return best;
 }
-/* 手机画法：座位挨得很紧，线只走牌与牌之间的缝，最后从侧面拐进目标 */
-function lanes(A, B, toMe, fromMe, all, R) {
-  const mid = q => (q.t + q.b) / 2, side = q => [[q.l, -1], [q.r, 1]].map(([x, d]) => { const n = all.filter(o => o !== q && Math.abs(mid(o) - mid(q)) < 20 && (o.l - q.l) * d > 0).map(o => d > 0 ? o.l : o.r), g = n.length ? (d > 0 ? Math.min(...n) : Math.max(...n)) : d > 0 ? Math.min(R.width, q.r + 9) : Math.max(0, q.l - 9); return {x, d, lane: Math.abs(g - x) > 24 ? x + d * 5 : (x + g) / 2}; });
-  const low = Math.max(...all.map(q => q.b)) + 9, tops = [...new Set(all.map(q => Math.round(q.t)))].sort((a, b) => a - b), rows = tops.slice(1).map(y => y - 5).concat(low); let best = null, min = 1e9;
-  const ends = (q, own, deep) => own ? [{own, x: (q.l + q.r) / 2, y: q.t - 3}] : side(q).map(s => ({x: s.x - s.d * deep, y: mid(q) - (q.b - q.t) * .08, lane: s.lane}));
-  for (const a of ends(A, fromMe, 6)) for (const b of ends(B, toMe, 11)) for (const y of a.own || b.own ? [low] : Math.abs(a.y - b.y) < 2 && !all.some(o => o !== A && o !== B && Math.abs(mid(o) - mid(A)) < 20 && (o.l - A.l) * (o.l - B.l) < 0) && (a.x - b.x) * (A.l - B.l) > 0 && Math.abs(a.x - b.x) < Math.abs(A.l - B.l) ? [a.y] : rows) {
-    const p = [[a.x, a.y], ...(a.own ? [] : [[a.lane, a.y]]), [a.own ? a.x : a.lane, y], [b.own ? b.x : b.lane, y], ...(b.own ? [] : [[b.lane, b.y]]), [b.x, b.y]].filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 1);
-    const len = p.reduce((n, q, i) => i ? n + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, p.length * 12); if (len < min) { min = len; best = p; } }
-  const out = [best[0]]; for (let i = 1; i < best.length; i++) { const o = best[i - 1], q = best[i], z = best[i + 1], L = Math.hypot(q[0] - o[0], q[1] - o[1]), r = z ? Math.min(9, L / 2, Math.hypot(z[0] - q[0], z[1] - q[1]) / 2) : 0, to = (f, t, l, n) => [f[0] + (t[0] - f[0]) * n / l, f[1] + (t[1] - f[1]) * n / l];
-    const s = to(q, o, L, r), e = z && to(q, z, Math.hypot(z[0] - q[0], z[1] - q[1]), r), last = out[out.length - 1], n = Math.max(1, Math.round(Math.hypot(s[0] - last[0], s[1] - last[1]) / 4)); for (let k = 1; k <= n; k++) out.push([last[0] + (s[0] - last[0]) * k / n, last[1] + (s[1] - last[1]) * k / n]);
-    if (z) for (let k = 1; k <= 5; k++) { const v = k / 5, u = 1 - v; out.push([u * u * s[0] + 2 * u * v * q[0] + v * v * e[0], u * u * s[1] + 2 * u * v * q[1] + v * v * e[1]]); } }
-  return out;
+/* 手机画法：座位挨得很紧，绕着走反而乱，直接从牌的正中心连到牌的正中心 */
+function straight(a, b, R) {
+  const [p, q] = [a, b].map(x => { const r = seatBox(x); return [(r.left + r.right) / 2 - R.left, (r.top + r.bottom) / 2 - R.top]; }), n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3) + 2;
+  return Array.from({length: n + 1}, (_, i) => [p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]);
 }
 function drawArrows(list, still) {
   const s = $('lines'), R = box($('game')), small = innerWidth <= 820, keep = new Set(list.map(([a, b, t, id]) => `${id}-${a.i}-${b.i}-${t}`)); s.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`);
@@ -357,7 +349,7 @@ function drawArrows(list, still) {
   const at = new Map(G.ps.map(p => [p, spot(p, R)])), C = box($('played')), M = box($('mine')), mine = {l: M.left - R.left, r: M.right - R.left, t: M.top - R.top + 8, b: R.height};
   for (const [a, b, t, id] of list) {
     const key = `${id}-${a.i}-${b.i}-${t}`; if (arrows.has(key)) continue; const A = at.get(a), B = at.get(b);
-    const pt = small ? lanes(A, B, b === me, a === me, G.ps.filter(p => p !== me).map(p => at.get(p)), R) : curve(A, B, b === me, a === me, G.ps.filter(p => p !== a && p !== b && p !== me).map(p => at.get(p)).concat(mine), R, [...arrows.values()].map(g => g.pts), {l: C.left - R.left, r: C.right - R.left, t: C.top - R.top, b: C.bottom - R.top});
+    const pt = small ? straight(a, b, R) : curve(A, B, b === me, a === me, G.ps.filter(p => p !== a && p !== b && p !== me).map(p => at.get(p)).concat(mine), R, [...arrows.values()].map(g => g.pts), {l: C.left - R.left, r: C.right - R.left, t: C.top - R.top, b: C.bottom - R.top});
     const len = pt.reduce((n, q, i) => i ? n + Math.hypot(q[0] - pt[i - 1][0], q[1] - pt[i - 1][1]) : 0, 0), k = Math.min(small ? .72 : 1, Math.max(.55, len / 46)), [x, y] = pt[pt.length - 1]; let j = pt.length - 2; while (j > 1 && Math.hypot(pt[j][0] - x, pt[j][1] - y) < 15 * k) j--;
     const an = Math.atan2(y - pt[j][1], x - pt[j][0]) * 180 / Math.PI, d = 'M' + pt.slice(0, j + 1).map(q => q.map(n => n.toFixed(1)).join(' ')).join('L');
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', `ar ${t}${still ? ' still' : ''}`); g.innerHTML = `<path class="u" pathLength="1" d="${d}"/><path class="l" pathLength="1" d="${d}"/><path class="h" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${an.toFixed(1)}) scale(${k.toFixed(2)})" d="M1 0L-19-11l4 11-4 11z"/>`; g.pts = pt; s.append(g); arrows.set(key, g);
