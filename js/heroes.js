@@ -261,9 +261,11 @@ add('ancheng', '安澄', '醒茶掌柜', '辅', '007', 4, '喝完这杯，再说
       if (p.v.yin) { const [c] = await G.chooseCards(p, {title: `「梦蝶·阴」：弃置一张手牌，令${who}获得 1 点护盾？（${who}的回合开始）`, list: p.hand, min: 1, max: 1, opt: true, ai: () => { const [x] = G.cheap(p, p.hand); return x && q.shield < 5 && (q === p ? p.hand.length > 1 : G.att(p, q) <= -.8) && G.val(p, x) < 4 ? [x] : []; }});
         if (!c) return; done(); await G.skill(p, '梦蝶·阴', '', [q]); await G.discard(p, [c]); if (q !== p) G.help(p, q, .5); await G.addShield(q, 1); return; }
       if (!q.judge.length) { if (!await G.yes(p, `「梦蝶·阳」：摸一张牌？（${who}的回合开始）`, () => true)) return; done(); await G.skill(p, '梦蝶·阳'); await G.draw(p, 1); return; }
-      if (!(q === p ? G.eqs(p) : G.cards(q)).length || !await G.yes(p, `「梦蝶·阳」：获得${q === p ? '自己装备区' : q.n}的一张牌？（${who}的回合开始）`, () => q !== p && G.att(p, q) > -.3)) return;
-      done(); await G.skill(p, '梦蝶·阳', '', [q]); const c = q === p ? (await G.chooseCards(p, {title: '「梦蝶·阳」：收回哪张装备？', list: G.eqs(p), min: 1, max: 1, ai: () => [G.eqs(p)[0]]}))[0] : await G.pickFrom(p, q, `「梦蝶·阳」：获得${q.n}的一张牌`);
-      if (c) { if (q !== p) G.harm(p, q, .5); await G.steal(p, q, c); }
+      const own = G.eqs(p).concat(p.judge.map(j => j.c)); // “其一张牌”含判定区；自己的手牌本来就在手里，不列
+      if (!await G.yes(p, `「梦蝶·阳」：获得${q === p ? '自己装备区或判定区' : q.n}的一张牌？（${who}的回合开始）`, () => q === p || G.att(p, q) < 0 || G.cards(q).length > 0)) return;
+      done(); await G.skill(p, '梦蝶·阳', '', [q]); const c = q === p ? (await G.chooseCards(p, {title: '「梦蝶·阳」：收回哪张牌？', list: own, min: 1, max: 1, ai: () => [(p.judge.find(j => j.c.k !== 'storm') || p.judge[0]).c]}))[0] : await G.pickFrom(p, q, `「梦蝶·阳」：获得${q.n}的一张牌`, true);
+      if (!c) return; if (q !== p) { if (q.judge.some(j => j.c === c)) G.help(p, q, .8); else G.harm(p, q, .5); }
+      const pub = !q.hand.includes(c); await G.steal(p, q, c); G.log(`${G.nm(p)}获得${q === p ? '自己' : G.nm(q)}的${pub ? G.cn(c) : '一张手牌'}`); await G.ev('move', {from: q, to: p, n: 1});
     }},
   {id: 'awaken', n: '天人', tag: '限定技', d: '限定技，你的回合开始时，你可以选择至多三名角色，令其各复原角色牌并获得1点护盾，然后你获得这些角色判定区里的所有牌。',
     async prep(G, p) {
