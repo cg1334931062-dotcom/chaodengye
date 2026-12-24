@@ -1,4 +1,4 @@
-# 把立绘重画成整张牌的比例（930:1338）。用法：IMG_API=… RK=… python3 draw_tall.py 角色id…  密钥只从环境变量读。画完每张都要放大看手，坏手一律重画
+# 把立绘重画成整张牌的比例（930:1338）。用法：IMG_API=… RK=… python3 draw_tall.py 角色id…  密钥只从环境变量读。想补一句要求（例如改衣服），写在环境变量 NOTE 里。画完每张都要放大看手，坏手一律重画
 import os,sys,json,time,base64,io,urllib.request,concurrent.futures as cf
 from PIL import Image
 import draw as A
@@ -13,7 +13,7 @@ def one(k):
     if os.path.exists(f+'.id'): tid=open(f+'.id').read()
     else:
         b=io.BytesIO();Image.open(f'full/h-{k}.jpg').convert('RGB').save(b,'JPEG',quality=88)
-        r=A.req('/v1/images/edits',{'model':A.MODEL,'prompt':P,'image':'data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode(),'async':True,'n':1,'size':'1024x1472','quality':'medium','output_format':'jpeg','output_compression':92});tid=r.get('task_id')
+        r=A.req('/v1/images/edits',{'model':A.MODEL,'prompt':P+os.environ.get('NOTE',''),'image':'data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode(),'async':True,'n':1,'size':'1024x1472','quality':'medium','output_format':'jpeg','output_compression':92});tid=r.get('task_id')
         if not tid: return k,r
         open(f+'.id','w').write(tid)
     t=time.time()
