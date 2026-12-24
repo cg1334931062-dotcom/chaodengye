@@ -8,7 +8,7 @@ for f in glob.glob(D+'/full/*.jpg'):
     if n[:2] in('c-','r-') or not stale(f,o): continue
     a=Image.open(f).convert('RGB')
     if n[0]=='h' : a=a.resize((360,433),3);q=76
-    elif n[:2]=='w-': a=a.resize((1200,900) if n=='w-map' else (960,640),3);q=74
+    elif n[:2]=='w-': a=a.resize({'w-map':(1200,900),'w-cut':(1200,750)}.get(n,(960,640)),3);q=74
     elif n=='bg': a=a.resize((1920,round(1920*a.height/a.width)),3);q=70
     else: a=a.resize((288,400),3);q=80
     a.save(o,quality=q,method=6)
