@@ -2,7 +2,7 @@
 'use strict';
 const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
-const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true, hero: 'axu'}); SND.set(opt.sound); const rec = store.get('rec', {});
+const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true}); SND.set(opt.sound); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
 let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {}, mute = 0;
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : c.gift ? '<em class="nat G">赠</em>' : '';
@@ -47,7 +47,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 $('scene').innerHTML = ART.scene(); 
 /* 首页先出来，再在空闲时备好后面要用的图；离开屏幕的角色图滚到才取 */
 addEventListener('load', () => {
-  ART.load([...HERO_IDS.slice(0, 24).map(id => 'h-' + id), 'cards', 'f-' + (HEROES[opt.hero] ? opt.hero : 'axu'), 'marks', 'back']);
+  ART.load([...HERO_IDS.slice(0, 24).map(id => 'h-' + id), 'cards', 'marks', 'back']);
   if ('serviceWorker' in navigator && location.hostname.endsWith('.github.io')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => { // 头一回打开时，把已经下载的也存起来
     await wait(4000); const c = await caches.open('cdy'), l = [...new Set(performance.getEntriesByType('resource').map(e => e.name))].filter(u => u.startsWith(location.origin) && u.includes('?v=')); for (const u of l) if (!await c.match(u)) await c.add(u).catch(() => {});
   }).catch(() => {});
@@ -56,26 +56,44 @@ function home() {
   show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').textContent = n ? `已玩 ${n} 局，胜 ${w} 局` : '第一次玩？先看两分钟玩法说明。';
   for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); }; }
 }
-/* 选角色：左边按职业筛或搜名字、技能，右边是整张角色牌 */
+/* 选将：先发身份，再从候选里选一名（规则在 engine.js 的 CD.draft）。左边是候选，右边是整张角色牌。
+   deals 记着还没开打的发牌，返回再进来还是同一批，不能靠反复进出换候选 */
+const deals = {}; let deal = null, sel1 = '', all = false; // all：正在看全部角色，不是选将
+const NUM = ['', '一', '两', '三', '四', '五'];
+function draft() {
+  const key = opt.n + opt.role, fresh = !deals[key];
+  if (fresh) { const roles = CD.SETUPS[opt.n].slice(); for (let i = roles.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [roles[i], roles[j]] = [roles[j], roles[i]]; } if (opt.role) { const i = roles.indexOf(opt.role); [roles[0], roles[i]] = [roles[i], roles[0]]; }
+    const d = deals[key] = CD.draft(roles); d.key = key; if (d.lord) d.auto(0); }
+  deal = window.__draft = deals[key]; all = false; const role = deal.roles[0], n = deal.opts[0].length, K = HEROES[deal.heroes[deal.lord]]; sel1 = deal.opts[0].includes(sel1) ? sel1 : deal.opts[0][0];
+  show('pick'); $('pick').className = 'screen few n' + n; $('pickT').textContent = `从${NUM[n]}名里选一名`; $('setup').textContent = opt.n === 8 ? '八人局' : '五人局'; ART.load(deal.opts[0].map(id => 'f-' + id));
+  $('lead').innerHTML = `<div data-ro="${role}">${mark(role)}<p>你是<b>${ROLES[role].n}</b></p></div>` + (K ? `<div data-h="${K.id}"><span class="fc" style="--f:${FAC[K.fac]}">${ART.face(K.id)}</span><p>掌灯人选了<b>${K.n}</b></p></div>` : `<div class="tx">${ic('eye')}<p>你先选，选完亮出，其他人再选</p></div>`);
+  grid(); info(); if (fresh) reveal(role, n);
+}
+function reveal(role, n) {
+  const R = ROLES[role], k = role === 'keeper', cnt = {}; for (const r of deal.roles) cnt[r] = (cnt[r] || 0) + 1; const hint = (i, t) => `<p class="hint">${ic(i)}<span>${t}</span></p>`;
+  modal(`<div class="rv" style="--c:${RCOL[role]}"><div class="rvp">${mark(role, 'huge')}</div><div class="rvb"><em>你的身份</em><h2>${R.n}</h2><p class="lead">${R.goal}。</p>${goal(role)}${hint('ppl', k ? `你先从${NUM[n]}名角色里选一名。选完亮出，其他人再各从三名里选。` : `掌灯人已经从五名里选好角色并亮出。轮到你从${NUM[n]}名里选一名。`)}${opt.n === 8 ? hint('skill', `${k ? '开局你' : '掌灯人开局'}可以「明察」一名角色：看其是不是熄灯客，所有人都能看到结果。`) : ''}${hint('eye', k ? '你的身份公开，由你先行动。其他人的身份要靠猜。' : '其他人的身份你不知道，他们也不知道你的。')}<div class="cnt">${Object.keys(ROLES).map(r => `<span class="${r === role ? 'on' : ''}">${mark(r)}${ROLES[r].n}<b>${cnt[r]}</b></span>`).join('')}</div><div class="row"><button class="ok" id="goo">去选角色</button></div></div></div>`, 'reveal', null);
+  $('goo').onclick = close; $('goo').focus({preventScroll: true});
+}
+/* 全部角色：按职业筛，或搜名字、技能 */
 let fac = '', word = '';
-const FACS = Object.keys(FAC).filter(f => HERO_IDS.some(id => HEROES[id].fac === f)), hits = () => HERO_IDS.filter(id => { const h = HEROES[id]; return (!fac || h.fac === fac) && (!word || (h.n + h.title + h.skills.map(s => s.n + s.d).join('')).includes(word)); });
-function pick() {
-  show('pick'); if (!HEROES[opt.hero]) opt.hero = 'axu'; $('setup').textContent = `${opt.n === 8 ? '八' : '五'}人局 · ${opt.role ? ROLES[opt.role].n : '身份随机'}`;
+const FACS = Object.keys(FAC).filter(f => HERO_IDS.some(id => HEROES[id].fac === f)), hits = () => all ? HERO_IDS.filter(id => { const h = HEROES[id]; return (!fac || h.fac === fac) && (!word || (h.n + h.title + h.skills.map(s => s.n + s.d).join('')).includes(word)); }) : deal.opts[0];
+function browse() {
+  all = true; show('pick'); $('pick').className = 'screen'; if (!HEROES[sel1]) sel1 = HERO_IDS[0]; $('pickT').textContent = '全部角色'; $('setup').textContent = `${HERO_IDS.length} 名`;
   $('facs').innerHTML = ['', ...FACS].map(f => `<button data-f="${f}" class="${f === fac ? 'on' : ''}" aria-pressed="${f === fac}"${f ? ` style="--f:${FAC[f]}"` : ''}>${f ? `<b>${f}</b>` : '全部'}<em>${f ? HERO_IDS.filter(id => HEROES[id].fac === f).length : HERO_IDS.length}</em></button>`).join('');
-  for (const b of $('facs').children) b.onclick = () => { fac = b.dataset.f; pick(); }; grid(); info();
+  for (const b of $('facs').children) b.onclick = () => { fac = b.dataset.f; browse(); }; grid(); info();
 }
 function grid() {
-  const l = hits(); $('heroes').innerHTML = l.map(id => { const h = HEROES[id]; return `<button class="hero ${id === opt.hero ? 'on' : ''}" data-id="${id}" aria-label="${h.n}" aria-pressed="${id === opt.hero}" style="--f:${FAC[h.fac]}">${ART.thumb(id)}${faceHTML(h)}</button>`; }).join('') || '<p class="none">没有符合的角色，换个字试试。</p>'; $('heroes').scrollTop = 0;
+  const l = hits(); $('heroes').innerHTML = (l.map(id => { const h = HEROES[id]; return `<button class="hero ${id === sel1 ? 'on' : ''}" data-id="${id}" aria-label="${h.n}" aria-pressed="${id === sel1}" style="--f:${FAC[h.fac]}">${ART.thumb(id)}${faceHTML(h)}</button>`; }).join('') || '<p class="none">没有符合的角色，换个字试试。</p>') + (all || l.length > 3 ? '' : l.map(id => `<div class="cmp" data-c="${id}">${HEROES[id].skills.map(k => `<div><b>${k.n}</b>${skHTML(k.d)}</div>`).join('')}</div>`).join('')); for (const x of $('heroes').querySelectorAll('.cmp')) x.onclick = () => { choose(x.dataset.c); SND.fx('pick'); }; $('heroes').scrollTop = 0;
   for (const b of $('heroes').querySelectorAll('.hero')) b.onpointerenter = () => ART.load(['f-' + b.dataset.id]), b.onclick = () => { choose(b.dataset.id); SND.fx('pick'); };
 }
-function choose(id) { opt.hero = id; for (const x of $('heroes').querySelectorAll('.hero')) { const on = x.dataset.id === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); if (on) { const b = $('heroes'), t = x.offsetTop - b.offsetTop; if (t < b.scrollTop || t + x.offsetHeight > b.scrollTop + b.clientHeight - 20) b.scrollTop = t - (b.clientHeight - x.offsetHeight) / 2; } } info(); }
+function choose(id) { sel1 = id; for (const x of $('heroes').querySelectorAll('.hero')) { const on = x.dataset.id === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); if (on) { const b = $('heroes'), t = x.offsetTop - b.offsetTop; if (t < b.scrollTop || t + x.offsetHeight > b.scrollTop + b.clientHeight - 20) b.scrollTop = t - (b.clientHeight - x.offsetHeight) / 2; } } info(); }
 function info() {
-  const h = HEROES[opt.hero]; $('heroInfo').innerHTML = `${heroCard(h)}<div class="brief"><header><b>${h.n}</b><em>${h.title}</em><button id="btnBig">看角色牌</button></header>${h.skills.map(s => `<div><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}</div><div class="acts"><button id="btnRand">${ic('dice')}随机</button><button class="go">就选这位</button></div>`; justify(); store.set('opt', opt);
-  $('heroInfo').querySelector('.go').onclick = () => start(opt.hero); $('btnRand').onclick = () => { const l = hits().filter(id => id !== opt.hero); if (l.length) choose(l[Math.random() * l.length | 0]); SND.fx('pick'); };
+  const h = HEROES[sel1]; $('heroInfo').innerHTML = `${heroCard(h)}<div class="brief"><header><b>${h.n}</b><em>${h.title}</em><button id="btnBig">看角色牌</button></header>${h.skills.map(s => `<div><b>${s.n}</b>${skHTML(s.d)}</div>`).join('')}</div>${all ? '' : `<div class="acts"><button id="btnRand">${ic('dice')}随机</button><button class="go">就选这位</button></div>`}`; justify();
+  if (!all) $('heroInfo').querySelector('.go').onclick = () => start(sel1), $('btnRand').onclick = () => { const l = hits().filter(id => id !== sel1); if (l.length) choose(l[Math.random() * l.length | 0]); SND.fx('pick'); };
   $('btnBig').onclick = () => { modal(heroCard(h) + X, 'solo'); justify(); };
 }
 $('find').oninput = () => { word = $('find').value.trim(); grid(); };
-$('btnPick').onclick = () => { SND.init(); pick(); }; $('btnBack').onclick = home;
+$('btnPick').onclick = () => { SND.init(); draft(); }; $('btnHeroes').onclick = browse; $('btnBack').onclick = home;
 $('btnRules').onclick = rules; $('btnHelp').onclick = rules; $('btnCards').onclick = cards;
 
 /* ---------- 弹层 ---------- */
@@ -93,7 +111,7 @@ function rules() {
   const face = (id, n, d, x = '') => `<div class="${x}"><span class="fc">${ART.face(id)}</span><b>${n}</b><em>${d}</em></div>`, ex = (k, s, h) => cardHTML({k, s, h}), row = (a, t, d) => `<div>${a}<p><b>${t}</b>${d}</p></div>`;
   const arrow = t => `<svg class="to ${t}" viewBox="0 0 26 20"><path d="M1 7h13V1l11 9-11 9v-6H1z"/></svg>`;
   const P = {
-    role: `<p class="lead">每人有一个身份，只有<b>掌灯人</b>公开。其他人是谁，要看他们帮谁、打谁。</p><div class="rl">${Object.entries(ROLES).map(([k, r]) => `<div style="--c:${RCOL[k]}"><span class="mkw">${mark(k)}<span class="role ${k}">${r.c}</span></span><div><b>${r.n}</b><p>${r.goal}</p><em>八人局 ${cnt[k][8]} 名，五人局 ${cnt[k][5]} 名</em></div></div>`).join('')}</div><div class="nt"><p>掌灯人先行动，体力和上限各多 1 点。</p><p>八人局里，掌灯人开局可以「明察」：查看一名角色是否为熄灯客，所有人都能看到结果。</p><p>击倒熄灯客的人摸三张牌。</p><p>掌灯人击倒护灯使，要弃掉所有手牌和装备。</p></div>`,
+    role: `<p class="lead">每人有一个身份，只有<b>掌灯人</b>公开。其他人是谁，要看他们帮谁、打谁。</p><div class="rl">${Object.entries(ROLES).map(([k, r]) => `<div style="--c:${RCOL[k]}"><span class="mkw">${mark(k)}<span class="role ${k}">${r.c}</span></span><div><b>${r.n}</b><p>${r.goal}</p><em>八人局 ${cnt[k][8]} 名，五人局 ${cnt[k][5]} 名</em></div></div>`).join('')}</div><div class="nt"><p>开局先发身份，再选角色。掌灯人从五名里选一名并亮出，其他人再各从三名里选一名。</p><p>掌灯人先行动，体力和上限各多 1 点。</p><p>八人局里，掌灯人开局可以「明察」：查看一名角色是否为熄灯客，所有人都能看到结果。</p><p>击倒熄灯客的人摸三张牌。</p><p>掌灯人击倒护灯使，要弃掉所有手牌和装备。</p></div>`,
     turn: `<p class="lead">从掌灯人开始，按逆时针轮流，你的下家在你右手边。轮到谁，谁就依次走完四步。</p><ol class="stp">${[['judge', '判定', '身上有【困雾】【断炊】【滚雷】时，翻一张牌看结果。'], ['draw', '摸牌', '从牌堆摸两张牌。'], ['play', '出牌', '牌可以一直出，但【突袭】每回合只能用一次。'], ['drop', '弃牌', '手牌最多留到和当前体力一样多，多的弃掉。']].map(([k, n, d]) => `<li>${ic(k === 'judge' ? 'flip' : k)}<b>${n}</b><p>${rich(d)}</p></li>`).join('')}</ol><h3>体力归零怎么办</h3><div class="pl">${row(ART.icon('soup'), '暖汤', '自己或别人都能用它救人，回复 1 点体力。')}${row(ART.icon('edge'), '姜酒', '只能救自己。')}</div><p>没人救就出局，并亮出身份。</p><h3>牌堆用完怎么办</h3><p>把弃牌堆洗匀接着用。两堆加起来还不够要拿的张数，这局就算平局。</p>`,
     dist: `<p class="lead">隔几个座位就是几点距离，两边取近的一边。出局的人不算。</p><div class="ds">${face('songxiao', '你', '起点', 'me')}${face('axu', '下家', '距离 1')}${face('wenbo', '隔一位', '距离 2')}${face('guting', '隔两位', '距离 3')}${face('niudun', '正对面', '距离 4')}</div><div class="pl">${row(ART.icon('bow'), '武器：打得更远', '空手的攻击范围是 1。【突袭】只能打到范围以内的人。')}${row(ART.icon('boots'), '快靴：离别人更近', '你到其他角色的距离减 1。')}${row(ART.icon('bell'), '雾铃：让别人更远', '其他角色到你的距离加 1。')}</div><p>轮到你时，每个头像右下角会标出“距几”。</p>`,
     card: `<p class="lead">左上角是点数和花色。<b class="rd">♥ ♦ 是红色</b>，<b>♠ ♣ 是黑色</b>。A 是 1 点，J、Q、K 是 11、12、13 点。</p><div class="cs">${[['hit', 0, 7, '基本牌', '攻击、闪避、回复。用完就弃掉。'], ['tide', 1, 1, '锦囊牌', '效果各不相同，可以被【拨雾】抵消。'], ['fog', 2, 6, '延时锦囊牌', '先放在对方面前，到其判定时才生效。'], ['mirror', 3, 2, '装备牌', '放在自己面前，一直有效，直到被换掉或拆掉。']].map(([k, s, h, n, d]) => `<div>${ex(k, s, h)}<b>${n}</b><p>${rich(d)}</p></div>`).join('')}</div><h3>几个常见说法</h3><dl><dt>${ic('flip')}判定</dt><dd>翻开牌堆顶的一张牌，看它的点数、花色或颜色。</dd><dt>${ic('bolt')}火、雷伤害</dt><dd>${rich('被【连缆】横置的角色受到后，会把同样的伤害传给其他横置的角色。')}</dd><dt>${ic('drop')}毒菇</dt><dd>${rich('弃掉、使用、打出或拼点，都算【毒菇】正面朝上离开手牌。被别人拿走、扣着放下不算。')}</dd><dt>${ic('shield')}护盾</dt><dd>比体力先扣，头像上是浅蓝色标记，最多 5 点。</dd></dl>`,
@@ -118,7 +136,7 @@ function logs() {
   name(); go('all');
 }
 function cards() {
-  modal(head('牌面一览', tabs('ct', Object.entries(TYPE), 'b')) + '<div id="cp" class="klist"></div>', 'doc');
+  modal(head('全部牌面', tabs('ct', Object.entries(TYPE), 'b')) + '<div id="cp" class="klist"></div>', 'doc');
   const go = t => { $('cp').innerHTML = Object.entries(KINDS).filter(([, v]) => v.type === t).map(([k, v]) => `<div>${ART.icon(k)}<p><b>${v.n}</b>${v.slot ? `<em>${CD.SLOTS[v.slot]}</em>` : ''}<br>${v.d}</p></div>`).join(''); $('sheet').parentNode.scrollTop = 0; }; bindTabs('ct', go); go('b');
 }
 /* 别人放在这名角色身上的标记，说法写在 heroes.js 的 mark() 里 */
@@ -146,9 +164,8 @@ $('btnAuto').onclick = () => { auto = !auto; setBtns(); if (auto && req) answer(
 const POS = {7: [[92, 76], [92, 32], [71, 19], [50, 17], [29, 19], [8, 32], [8, 76]], 4: [[91, 56], [67, 19], [33, 19], [9, 56]]};
 const CELL = {7: ['2/4', '1/4', '1/3', '1/2', '1/1', '2/1', '2/2'], 4: ['1/4', '1/3', '1/2', '1/1']};
 function start(heroId) {
-  SND.init(); const n = opt.n, sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-  let roles = sh(CD.SETUPS[n].slice()); if (opt.role) { const i = roles.indexOf(opt.role); [roles[0], roles[i]] = [roles[i], roles[0]]; }
-  const heroes = [heroId, ...sh(HERO_IDS.filter(x => x !== heroId)).slice(0, n - 1)];
+  SND.init(); const n = opt.n;
+  const d = deal, roles = d.roles; d.take(0, heroId); d.auto(); delete deals[d.key]; const heroes = d.heroes;
   ART.load(heroes.map(id => 'h-' + id)); const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; mute = 0; window.__G = g;
   g.io = {ask: (p, r) => g === G ? ask(p, r) : (r.none ?? null), ev: e => g === G ? onEv(e) : null, log: (s, c) => { if (g !== G) return; feed.push([s, c]); if (feed.length > 5) feed.shift(); }};
   show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; $('hand').innerHTML = ''; now = base = null; arrows = new Map(); cardEl = new Map(); from = null;
@@ -158,11 +175,7 @@ function start(heroId) {
     el.onclick = () => clickSeat(p); el.onkeydown = e => { if (e.target === el && (e.key === ' ')) { e.preventDefault(); clickSeat(p); } };
     el.querySelector('.role').onclick = e => { e.stopPropagation(); if (p.shown || p === me) { modal(say(p.role, ROLES[p.role].n, `<p>${ROLES[p.role].goal}。</p>${goal(p.role)}`)); return; } const o = ['', 'snuff', 'guard', 'loner']; guess[i] = o[(o.indexOf(guess[i] || '') + 1) % 4]; render(); };
     return el; });
-  render(); const R = ROLES[me.role]; const k = g.ps.find(p => p.role === 'keeper');
-  const cnt = {}; for (const r of CD.SETUPS[n]) cnt[r] = (cnt[r] || 0) + 1;
-  modal(`<div class="rv" style="--c:${RCOL[me.role]}"><div class="rvp">${mark(me.role, 'huge')}</div><div class="rvb"><em>你的身份</em><h2>${R.n}</h2><p class="lead">${R.goal}。</p>${goal(me.role)}<div class="vs"><div>${fc(me)}<p><b>${me.n}</b>你</p></div>${me === k ? '' : `<div>${fc(k)}<p><b>${k.n}</b>掌灯人，身份公开</p></div>`}</div>${k.sk.includes(CD.SCOUT) ? `<p class="hint">${ic('skill')}<span>${me === k ? '开局你可以「明察」一名角色：看其是不是熄灯客，所有人都能看到结果。' : '掌灯人开局可以「明察」一名角色：看其是不是熄灯客，所有人都能看到结果。'}</span></p>` : ''}<p class="hint">${ic('eye')}<span>${me === k ? '你的身份公开，由你先行动。其他人的身份要靠猜。' : '其他人的身份你不知道，他们也不知道你的。'}</span></p><div class="cnt">${Object.keys(ROLES).map(r => `<span class="${r === me.role ? 'on' : ''}">${mark(r)}${ROLES[r].n}<b>${cnt[r]}</b></span>`).join('')}</div><div class="row"><button class="ok" id="goo">入夜</button></div></div></div>`, 'reveal', null);
-  $('goo').onclick = () => { close(); SND.init(); g.run().catch(e => { console.error(e); if (g === G) modal(say('lose', '对局出错了', `<p>${String(e.message).replace(/[<&]/g, '')}</p>`, `<div class="row"><button class="ok" id="eh">回首页</button></div>`), '', null), $('eh').onclick = quit; }); };
-  $('goo').focus({preventScroll: true});
+  render(); g.run().catch(e => { console.error(e); if (g === G) modal(say('lose', '对局出错了', `<p>${String(e.message).replace(/[<&]/g, '')}</p>`, `<div class="row"><button class="ok" id="eh">回首页</button></div>`), '', null), $('eh').onclick = quit; });
 }
 function sky(f) { const r = document.documentElement.style; r.setProperty('--d', Math.max(0, (f - .55) / .45).toFixed(3)); }
 
@@ -343,10 +356,11 @@ function seatTip(p) {
   const k = p.shown || p === me ? p.role : guess[p.i], r = p.shown || p === me ? ROLES[k].n : k ? `你猜是${ROLES[k].n}` : '身份未知', e = G.eqs(p), st = status(p);
   return `<div class="tk">${fc(p)}<div class="t1"><b>${p.n}</b><em>${p.h.title}</em></div><i class="idt">${k ? mark(k) : ic('eye')}${r}</i></div>${seatStats(p)}${e.length ? `<p class="t3">${e.map(c => `<span>${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('')}</p>` : ''}${st.length ? chips(st) : ''}${p.sk.map(k => `<div class="t4"><b>${k.n}</b><div>${skHTML(k.d)}</div></div>`).join('')}`;
 }
+const heroTip = h => `<div class="tk"><span class="fc" style="--f:${FAC[h.fac]}">${ART.face(h.id)}</span><div class="t1"><b>${h.n}</b><em>${h.title}</em></div></div>${h.skills.map(k => `<div class="t4"><b>${k.n}</b><div>${skHTML(k.d)}</div></div>`).join('')}`;
 const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; document.body.append(tip);
 let tipEl = null, tipW = null, tipT = 0, tipM = 0, swallow = false; // tipW：等着弹出的元素；tipM：鼠标上次移动的时刻
-const tipFind = t => t.closest ? t.closest('[data-k],[data-s],.role[data-r],.seat[data-p],#game .av[data-i]') : null;
-function tipHTML(e) { const d = e.dataset; if (d.k) return cardTip(d.k); if (d.r) return G ? roleTip(G.ps[d.r]) : ''; if (d.s) return SK[d.s] ? skillTip(SK[d.s]) : ''; return G ? seatTip(G.ps[d.p ?? d.i]) : ''; }
+const tipFind = t => t.closest ? t.closest('[data-k],[data-h],[data-ro],[data-s],.role[data-r],.seat[data-p],#game .av[data-i]') : null;
+function tipHTML(e) { const d = e.dataset; if (d.h) return heroTip(HEROES[d.h]); if (d.ro) return `<div class="tk c">${mark(d.ro)}<div><div class="t1"><b>${ROLES[d.ro].n}</b><em>你</em></div><p>${ROLES[d.ro].goal}。</p></div></div>${goal(d.ro)}`; if (d.k) return cardTip(d.k); if (d.r) return G ? roleTip(G.ps[d.r]) : ''; if (d.s) return SK[d.s] ? skillTip(SK[d.s]) : ''; return G ? seatTip(G.ps[d.p ?? d.i]) : ''; }
 function tipShow(e) {
   const h = tipHTML(e); if (!h) return; tipEl = e; put(tip, h); tip.hidden = false; const r = box(e), w = tip.offsetWidth, H = tip.offsetHeight, W = innerWidth, V = innerHeight, m = 8; let x = r.left + r.width / 2 - w / 2, y = (e.closest('#mine') ? box($('mine')).top : r.top) - H - 10; // 自己这边的气泡浮在操作区上方，不挡提示和按钮
  
@@ -426,8 +440,8 @@ function result() {
   const SIDE = {keeper: '掌灯人一方', snuff: '熄灯客', loner: '独行者'}, win = G.ps.filter(p => G.won(p)), rest = G.ps.filter(p => !G.won(p)), nm = p => `<b>${p.n}${p === me ? '<u>你</u>' : ''}</b>`, rn = p => `<span class="rn">${mark(p.role)}${ROLES[p.role].n}</span>`, kd = p => `<span class="kd">${ic('sword')}${p.dealt}${ic('out')}${p.kills}</span>`, out = p => p.alive ? '' : '<em class="ko">出局</em>';
   modal(say(even ? 'leave' : w ? 'win' : 'lose', even ? '平局' : w ? '你赢了' : '你输了', `<p class="lead">${even ? '' : `<b>${SIDE[G.over.side]}获胜</b>，`}${G.over.why}。</p>${stats([['round', '打了', G.round + ' 轮'], ['sword', '你的伤害', me.dealt], ['out', '击倒', me.kills]])}`, '')
     + (even ? '' : `<h3 class="rh"><i>胜</i>${SIDE[G.over.side]}</h3><div class="wins${win.length < 2 ? ' one' : ''}">${win.map(p => `<div><span class="wp">${ART.portrait(p.h.id)}${out(p)}</span>${nm(p)}${rn(p)}${kd(p)}</div>`).join('')}</div><h3 class="rh no"><i>负</i>其他人</h3>`)
-    + `<div class="res">${rest.map(p => `<div>${fc(p)}<p>${nm(p)}${out(p)}</p>${rn(p)}${kd(p)}</div>`).join('')}</div><div class="row"><button id="r1">回首页</button><button id="r2">换角色</button><button class="ok" id="r3">再来一局</button></div>`, '', null);
-  const h = me.h.id; $('r1').onclick = () => { G = null; close(); home(); }; $('r2').onclick = () => { G = null; close(); sky(0); pick(); }; $('r3').onclick = () => { G = null; close(); sky(0); start(h); };
+    + `<div class="res">${rest.map(p => `<div>${fc(p)}<p>${nm(p)}${out(p)}</p>${rn(p)}${kd(p)}</div>`).join('')}</div><div class="row"><button id="r1">回首页</button><button class="ok" id="r3">再来一局</button></div>`, '', null);
+  $('r1').onclick = () => { G = null; close(); home(); }; $('r3').onclick = () => { G = null; close(); sky(0); draft(); };
 }
 home();
 })();

@@ -282,6 +282,7 @@ add('ancheng', '安澄', '醒茶掌柜', '辅', '007', 4, '喝完这杯，再说
 for (const id of ['axu', 'ali', 'xiaying', 'shenxian', 'luoqi', 'baidu', 'fangyuan', 'songxiao', 'ruanxiang', 'guting']) H[id].sex = 'f';
 for (const id in H) H[id].sex = H[id].sex || 'm';
 CD.HEROES = H; CD.HERO_IDS = Object.keys(H).sort((a, b) => H[a].no - H[b].no);
+CD.FIT = {axu:{keeper:-4,guard:-2,snuff:0,loner:-2},lugeng:{keeper:0,guard:-2,snuff:0,loner:-1},bixiang:{keeper:0,guard:2,snuff:1,loner:0},ancheng:{keeper:16,guard:17,snuff:14,loner:7},shenxian:{keeper:-1,guard:0,snuff:0,loner:-3},ali:{keeper:1,guard:-5,snuff:-5,loner:-1},fangyuan:{keeper:-7,guard:-3,snuff:-1,loner:-4},jiugao:{keeper:-2,guard:4,snuff:4,loner:0},yanguan:{keeper:24,guard:16,snuff:16,loner:6},luoqi:{keeper:-6,guard:-2,snuff:-1,loner:-3},songxiao:{keeper:6,guard:1,snuff:1,loner:3},ruanxiang:{keeper:-14,guard:-9,snuff:-12,loner:-2},xiaying:{keeper:-2,guard:0,snuff:2,loner:-1},wenbo:{keeper:-4,guard:-2,snuff:-3,loner:-1},guting:{keeper:1,guard:6,snuff:3,loner:1},keyuan:{keeper:-7,guard:-3,snuff:-3,loner:-2},feizhan:{keeper:-16,guard:-7,snuff:-9,loner:-3},baidu:{keeper:-17,guard:-2,snuff:-5,loner:-3},wutie:{keeper:4,guard:-5,snuff:-5,loner:0},shigong:{keeper:26,guard:3,snuff:3,loner:14},leidatong:{keeper:1,guard:-3,snuff:0,loner:-1},niudun:{keeper:1,guard:-4,snuff:0,loner:-4}};
 CD.FAC = {法: '#3a72d8', 刺: '#8a4fd6', 战: '#c8432a', 射: '#c98a14', 辅: '#23936a', 坦: '#64727c'};
 if (typeof module !== 'undefined') module.exports = CD;
 })(typeof window !== 'undefined' ? window : globalThis);

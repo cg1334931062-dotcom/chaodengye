@@ -7,8 +7,8 @@
 <meta name="description" content="原创单人身份卡牌游戏：你和电脑对手在一夜之间争夺一盏长灯。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 8q24 0 24 22T32 54 8 30 32 8z' fill='%23e2572f'/%3E%3Cpath d='M23 4h18v7H23zM23 51h18v7H23z' fill='%23e3b34d'/%3E%3Ccircle cx='32' cy='30' r='9' fill='%23ffe59a'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="art/bg.webp?v=34d97d" fetchpriority="high"><link rel="preload" as="font" type="font/woff2" href="font/deng.woff2?v=b223e102" crossorigin>
-<link rel="stylesheet" href="style.css?v=13703571">
+<link rel="preload" as="image" href="art/bg.webp?v=34d97d" fetchpriority="high"><link rel="preload" as="font" type="font/woff2" href="font/deng.woff2?v=b7a2be54" crossorigin>
+<link rel="stylesheet" href="style.css?v=c0b116ff">
 </head>
 <body>
 <div id="sky"><div class="night"></div><div id="scene"></div><div class="dawn"></div></div>
@@ -19,14 +19,14 @@
     <div class="opt"><span>人数</span><div class="seg" id="optN"><button data-v="8">八人局</button><button data-v="5">五人局</button></div></div>
     <div class="opt"><span>身份</span><div class="seg" id="optR"><button data-v="">随机</button><button data-v="keeper">掌灯人</button><button data-v="guard">护灯使</button><button data-v="snuff">熄灯客</button><button data-v="loner">独行者</button></div></div>
     <button class="go" id="btnPick">开始一局</button>
-    <div class="links"><button id="btnRules">玩法说明</button><button id="btnCards">牌面一览</button></div>
+    <div class="links"><button id="btnRules">玩法说明</button><button id="btnHeroes">全部角色</button><button id="btnCards">全部牌面</button></div>
     <p class="rec" id="rec"></p>
   </div>
 </main>
 
 <main id="pick" class="screen" hidden>
-  <header><button id="btnBack">返回</button><h2>选一名角色</h2><span id="setup"></span></header>
-  <div class="pickbody"><section><div class="filt"><div id="facs"></div><input id="find" type="search" placeholder="搜名字或技能" aria-label="搜名字或技能" autocomplete="off"></div><div id="heroes"></div></section><aside id="heroInfo"></aside></div>
+  <header><button id="btnBack">返回</button><h2 id="pickT"></h2><span id="setup"></span></header>
+  <div class="pickbody"><section><div id="lead"></div><div class="filt"><div id="facs"></div><input id="find" type="search" placeholder="搜名字或技能" aria-label="搜名字或技能" autocomplete="off"></div><div id="heroes"></div></section><aside id="heroInfo"></aside></div>
 </main>
 
 <main id="game" class="screen" hidden>
@@ -38,6 +38,6 @@
     <div id="ctl"><div id="prompt"><p id="ask"></p><div id="btns"></div></div><div id="skills"></div><div id="hand"></div></div></section>
 </main>
 <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><div id="sheet"></div></div></div>
-<script src="js/engine.js?v=d4928458"></script><script src="js/heroes.js?v=d03c308b"></script><script src="js/assets.js?v=2f2bdfb1"></script><script src="js/art.js?v=273f2f5e"></script><script src="js/audio.js?v=38b40bea"></script><script src="js/ui.js?v=1b7baf63"></script>
+<script src="js/engine.js?v=75b0cc5c"></script><script src="js/heroes.js?v=096bd8d9"></script><script src="js/assets.js?v=2f2bdfb1"></script><script src="js/art.js?v=273f2f5e"></script><script src="js/audio.js?v=38b40bea"></script><script src="js/ui.js?v=c37eef3e"></script>
 </body>
 </html>

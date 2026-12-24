@@ -8,8 +8,10 @@ require('../js/engine.js'); const ids = require('../js/heroes.js').HERO_IDS;
     const mob = i % 3 === 2, pg = await br.newPage({viewport: mob ? {width: 390, height: 780} : i % 3 ? {width: 1280, height: 720} : {width: 1440, height: 900}}); const errs = [];
     pg.on('pageerror', e => errs.push(e.stack)); pg.on('console', m => m.type() === 'error' && errs.push(m.text()));
     await pg.addInitScript(() => { const s = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => s(f, (ms || 0) / 60, ...a); });
-    await pg.goto(url); if (dir && i < 3) await pg.screenshot({path: `${dir}/home${i}.png`}); if (i % 2) await pg.click('#optN [data-v="5"]'); await pg.click('#btnPick'); await pg.click(`#heroes button:nth-child(${who(i) + 1})`); if (dir && i < 3) await pg.screenshot({path: `${dir}/pick${i}.png`});
-    await pg.click('#heroInfo .go'); if (dir && i < 3) await pg.screenshot({path: `${dir}/role${i}.png`}); await pg.click('#goo');
+    await pg.goto(url); if (dir && i < 3) await pg.screenshot({path: `${dir}/home${i}.png`}); if (i % 2) await pg.click('#optN [data-v="5"]'); await pg.click('#btnPick'); if (dir && i < 3) await pg.screenshot({path: `${dir}/role${i}.png`}); await pg.click('#goo');
+    /* 把要试的角色换进自己的候选：和原来拿着它的座位对调 */
+    await pg.evaluate(id => { const d = window.__draft, x = d.opts[0][0], w = v => v === id ? x : v === x ? id : v; d.opts = d.opts.map(o => o && o.map(w)); d.heroes = d.heroes.map(w); }, ids[who(i)]); await pg.click('#btnBack'); await pg.click('#btnPick'); await pg.click(`.hero[data-id=${ids[who(i)]}]`); if (dir && i < 3) await pg.screenshot({path: `${dir}/pick${i}.png`});
+    await pg.click('#heroInfo .go');
     const r = await pg.evaluate(async () => { const zz = ms => new Promise(r => setTimeout(r, ms * 60)), rnd = a => a[Math.random() * a.length | 0], q = s => [...document.querySelectorAll(s)]; let idle = 0, n = 0, trays = 0;
       while (idle < 400) { await zz(1); const g = window.__G; if (g.over && document.getElementById('r3')) return {done: g.over.why, n, trays}; const before = document.getElementById('game').innerText + document.getElementById('sheet').innerText.length + g.logs.length;
         if (!document.getElementById('modal').hidden) { const c = q('.tray .card'); if (c.length) { trays++; rnd(c).click(); const y = document.getElementById('ty'); if (y && !y.disabled) y.click(); } else { const x = document.querySelector('#sheet [data-x]'); if (x) x.click(); } }

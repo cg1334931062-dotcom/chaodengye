@@ -61,6 +61,19 @@ CD.SETUPS = {
   5: ['keeper', 'guard', 'snuff', 'snuff', 'loner']
 };
 
+/* 选将：先发身份。掌灯人从 5 名里选 1 名并亮出，没选中的放回去；其他人再各从 3 名里选 1 名，候选互不重复。
+   roles 按座位排，R 是随机函数。返回 {opts 各座位的候选, heroes 各座位选定的, take(座位, id), auto() 让还没选的电脑都选好} */
+CD.draft = function (roles, R = Math.random) {
+  const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }, k = roles.indexOf('keeper'), pool = mix(CD.HERO_IDS.slice());
+  const d = {roles, lord: k, opts: roles.map(() => null), heroes: roles.map(() => null), take(i, id) {
+    if (!d.opts[i]?.includes(id)) throw Error('不在候选里：' + id); d.heroes[i] = id; if (i !== k) return;
+    const left = mix(pool.filter(x => x !== id)), n = Math.min(3, left.length / (roles.length - 1) | 0); roles.forEach((_, j) => { if (j !== k) d.opts[j] = left.splice(0, n); });
+  }, auto(but = -1) { for (const i of [k, ...roles.keys()]) if (i !== but && !d.heroes[i] && d.opts[i]) d.take(i, best(roles[i], d.opts[i])); }};
+  /* 电脑按 CD.FIT（各角色拿到这个身份时胜率比平均高多少个百分点，tools/fit.js 算出）来选，高的更容易被选中，不是必选 */
+  const best = (r, l) => { const w = l.map(id => Math.exp((CD.FIT?.[id]?.[r] || 0) / 6)); let x = R() * w.reduce((a, b) => a + b, 0); return l[w.findIndex(v => (x -= v) < 0)] || l[0]; };
+  d.opts[k] = pool.slice(0, 5); return d;
+};
+
 /* 牌表：每种牌逐张列出花色和点数，共 167 张，红 81、黑 86。黑桃的毒菇带“赠”字 */
 const DECK = {
   hit: '♥10 10 J ♦6 7 8 9 10 K ♠7 8 8 9 9 10 10 ♣2 3 4 5 6 7 8 8 9 9 10 10 J J', hitF: '♥4 7 10 ♦4 5', hitT: '♠4 5 6 7 8 ♣5 6 7 8',
