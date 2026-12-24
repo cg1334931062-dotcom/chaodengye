@@ -109,13 +109,15 @@ add('keyuan', '柯远', '远海图师', '射', '044', 4, '图上没画的地方�
       ai(G, p) { const n = p.hand.filter(c => G.kind(p, c) === 'hit').length, k = Math.min(n, G.hitLimit(p) - (p.t.hits || 0)), f = G.foes(p, near(G, p)).length; return k >= 1 && f >= 2 && k * f >= 3 && {score: 59}; }}}
 ]);
 
+// 「灼日」翻面对每名角色整局限一次（p.v.sun）；没翻成的，每回合可以再试一次（p.t.fz）
+const sunOk = (p, t) => !(p.v.sun || []).includes(t.i) && !(p.t.fz || []).includes(t.i);
 add('feizhan', '飞盏', '半空之盏', '射', '045', 3, '看好了，它会自己回来。', [
   {id: 'throw', n: '馀晖', tag: '触发', d: '游戏开始时，你废除武器栏。你可以将一张武器牌当【突袭】使用或打出。你以此法使用或打出【突袭】后，或你使用的【突袭】造成伤害后，你于武器栏上放置1枚“日”标记。你每有1枚“日”标记，攻击范围便+1。',
     start(G, p) { p.ban.w = 1; }, as: (G, p, c) => KINDS[c.k].slot === 'w' ? 'hit' : null, onUse(G, p, c, k) { if (KINDS[c.k].slot === 'w' && k === 'hit') p.v.reach = (p.v.reach || 0) + 1; }, onHit(G, p) { p.v.reach = (p.v.reach || 0) + 1; }, range: (G, p) => p.v.reach || 0, badge: p => ['日', p.v.reach || 0]},
   {id: 'freeze', n: '灼日', tag: '主动', d: '出牌阶段，你可以令一名其他角色进行判定，若判定牌的点数与你的攻击范围之和不小于13，其翻面（每名角色限一次）。',
-    act: {can: (G, p) => G.others(p).some(t => !(p.t.fz || []).includes(t.i)), targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && !(p.t.fz || []).includes(t.i)},
-      async run(G, p, cs, ts) { const t = ts[0]; (p.t.fz = p.t.fz || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); const c = await G.flip(t, '灼日'); if (G.over) return; const x = c.h + G.range(p); if (x >= 13) t.stun = !t.stun; G.log(`点数 ${CD.rank(c.h)} 加攻击范围 ${G.range(p)} 等于 ${x}，${x >= 13 ? `${G.nm(t)}翻面` : '没有效果'}`); await G.ev('mark', {p: t}); },
-      ai(G, p) { const t = G.foes(p, any(G, p).filter(t => !t.stun && !(p.t.fz || []).includes(t.i))).sort((a, b) => b.hand.length - a.hand.length)[0]; return t && {score: 40, targets: [t]}; }}}
+    act: {can: (G, p) => G.others(p).some(t => sunOk(p, t)), targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && sunOk(p, t)},
+      async run(G, p, cs, ts) { const t = ts[0]; (p.t.fz = p.t.fz || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); const c = await G.flip(t, '灼日'); if (G.over) return; const x = c.h + G.range(p); if (x >= 13) { t.stun = !t.stun; (p.v.sun = p.v.sun || []).push(t.i); } G.log(`点数 ${CD.rank(c.h)} 加攻击范围 ${G.range(p)} 等于 ${x}，${x >= 13 ? `${G.nm(t)}翻面` : '没有效果'}`); await G.ev('mark', {p: t}); },
+      ai(G, p) { const t = G.foes(p, any(G, p).filter(t => !t.stun && sunOk(p, t))).sort((a, b) => b.hand.length - a.hand.length)[0]; return t && {score: 40, targets: [t]}; }}}
 ]);
 
 add('baidu', '白渡', '引潮之人', '辅', '046', 3, '上船吧，潮水认得路。', [
