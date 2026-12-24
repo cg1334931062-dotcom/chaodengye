@@ -118,8 +118,8 @@ function info() {
 /* 读故事：左边立绘，右边正文，长短都行，正文自己滚动。给了 list 就能前后翻 */
 function tale(id, list = [id]) {
   if (!TALES) { lore().then(() => tale(id, list), () => {}); return; }
-  const h = HEROES[id], i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length], many = list.length > 1;
-  modal(`<div class="read" tabindex="-1"><div class="pic" style="--f:${FAC[h.fac]}">${ART.full(id)}<span class="fac">${h.fac}</span></div><article><header><h2>${h.n}</h2><em>${h.title}</em></header><q>${h.line}</q>${paras(TALES[id].past)}${taleRows(h)}</article></div><div class="row">${many ? `<button id="tp" aria-label="上一名">‹ ${HEROES[to(-1)].n}</button><button id="tn" aria-label="下一名">${HEROES[to(1)].n} ›</button>` : ''}<button data-x>关闭</button></div>`, 'reader');
+  const h = HEROES[id], i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length], many = list.length > 1, P = PLACES[TALES[id].at], [m, say] = HEARTS[TALES[id].heart], nav = (k, d, s) => `<button id="${k}" class="nv" aria-label="${d < 0 ? '上' : '下'}一名：${HEROES[to(d)].n}">${s}</button>`;
+  modal(`<div class="read" tabindex="-1"><div class="pic" style="--f:${FAC[h.fac]}">${ART.full(id)}<span class="fac">${h.fac}</span>${many ? nav('tp', -1, `<i>‹</i>${HEROES[to(-1)].n}`) + nav('tn', 1, `${HEROES[to(1)].n}<i>›</i>`) : ''}</div><article><header><h2>${h.n}</h2><em>${h.title}</em></header><q>${h.line}</q>${paras(TALES[id].past)}<footer class="home" style="background-image:url(${ART.src('w-' + P.art)})"><span><em>住在</em><b>${P.n}</b></span><span>${heartIc(m)}<span><em>平时的心思</em><b>${say}</b></span></span></footer></article></div><button data-x class="cls" aria-label="关闭">×</button>`, 'reader');
   if (many) { $('tp').onclick = () => tale(to(-1), list); $('tn').onclick = () => tale(to(1), list); ART.load([to(-1), to(1)].map(x => 'f-' + x)); }
   const el = $('sheet').querySelector(matchMedia('(max-width:820px)').matches ? '.read' : 'article'), more = () => el.classList.toggle('end', el.scrollTop + el.clientHeight > el.scrollHeight - 8); el.onscroll = more; more();
 }
