@@ -24,7 +24,7 @@ mark('joy', {say: v => '“忘忧”：' + v.map(c => `【${KINDS[c.k].n}】${SU
 
 add('axu', '阿絮', '巷口风筝匠', '法', '003', 3, '线在我手里，风在天上。', [
   {id: 'wind', n: '微笑', tag: '锁定技', d: '锁定技，当你造成或受到伤害后，你获得1枚“风”（至多2枚）。其他角色计算与你的距离+X（X为“风”数）。回合开始时，你移去所有“风”。',
-    onDeal(G, p) { cap(p, 'wind', 2); }, onDamaged(G, p) { cap(p, 'wind', 2); }, far: (G, p) => p.v.wind || 0, prep(G, p) { p.v.wind = 0; }, badge: p => p.v.wind ? ['风', p.v.wind] : null},
+    onDeal(G, p) { cap(p, 'wind', 2); }, onDamaged(G, p) { cap(p, 'wind', 2); }, far: (G, p) => p.v.wind || 0, turnStart(G, p) { p.v.wind = 0; }, badge: p => p.v.wind ? ['风', p.v.wind] : null},
   {id: 'reel', n: '绽放', tag: '主动', d: '出牌阶段限一次，你可以将一张红色手牌当无距离限制的【突袭】使用。若此【突袭】未造成伤害，结算结束后，你获得此牌。',
     act: {can: (G, p) => !p.t.reel && (p.t.hits || 0) < G.hitLimit(p) && p.hand.some(red), cards: {min: 1, max: 1, f: (G, p, c) => red(c)}, targets: {min: 1, max: (G, p) => 1 + G.sum(p, 'hitTargets'), f: (G, p, t) => t !== p && G.can(p, t)},
       async run(G, p, cs, ts) { p.t.reel = 1; await G.skill(p, '绽放', '', ts); await G.use(p, cs[0], ts, {as: 'hit', keep: r => r && !r.some(Boolean)}); },
@@ -156,11 +156,11 @@ add('shigong', '石拱', '抬锚汉子', '辅', '048', 4, '站我后头，浪打
 
 add('leidatong', '雷大筒', '满城烟火', '战', '049', 5, '捂耳朵。', [
   {id: 'fuse', once: 'fuse', renew(G, p) { if (p.v.fuse === 1) p.v.refuse = 1; else p.v.fuse = 0; }, n: '霸王', tag: '限定技', d: '限定技，回合结束时，你可以弃置所有手牌和装备牌。若如此做，直到你的下个回合开始，你防止会令你进入濒死状态的伤害，且其他角色于其回合内使用的牌结算结束后，若此牌在弃牌堆中，其将之扣置于其角色牌上，称为“霸王”。你的下个回合开始时，你对攻击范围内的所有其他角色各造成2点伤害。你计算与其他角色的距离-X（X为其“霸王”标记数）。',
-    async end(G, p) { const n = G.cards(p).length; if (p.v.fuse || !await G.yes(p, `发动「霸王」，弃置全部 ${n} 张牌？（每局一次）`, () => { const o = G.others(p); let s = 0; for (const t of o) s += Math.sign(G.att(p, t)) * (Math.abs(G.att(p, t)) >= .8 ? 1 : .3); return s >= 1 && n <= 4 && G.round >= 2 || p.hp <= 1; })) return;
+    async turnEnd(G, p, q) { const n = G.cards(p).length; if (q !== p || p.v.fuse || !await G.yes(p, `发动「霸王」，弃置全部 ${n} 张牌？（每局一次）`, () => { const o = G.others(p); let s = 0; for (const t of o) s += Math.sign(G.att(p, t)) * (Math.abs(G.att(p, t)) >= .8 ? 1 : .3); return s >= 1 && n <= 4 && G.round >= 2 || p.hp <= 1; })) return;
       p.v.fuse = 1; await G.skill(p, '霸王', '弃置所有牌'); await G.discard(p, G.cards(p)); },
     async prevent(G, p, n) { if (p.v.fuse === 1 && p.hp + p.shield - n <= 0) { G.log(`${G.nm(p)}的「霸王」防止了伤害`); return true; } },
     afterUse(G, p, q, c) { if (p.v.fuse === 1 && q !== p && q.alive && G.cur === q && G.disc.includes(c)) { G.disc.splice(G.disc.indexOf(c), 1); (q.m.king = q.m.king || []).push(c); } }, near: (G, p, t) => t.m.king?.length || 0,
-    async prep(G, p) { if (p.v.fuse !== 1) return; p.v.fuse = p.v.refuse ? 0 : 2; p.v.refuse = 0; const l = G.others(p).filter(t => G.inR(p, t)); await G.skill(p, '霸王', '波及' + (l.map(t => t.n).join('、') || '无人'), l); for (const t of l) await G.damage(t, 2, p); },
+    async turnStart(G, p) { if (p.v.fuse !== 1) return; p.v.fuse = p.v.refuse ? 0 : 2; p.v.refuse = 0; const l = G.others(p).filter(t => G.inR(p, t)); await G.skill(p, '霸王', '波及' + (l.map(t => t.n).join('、') || '无人'), l); for (const t of l) await G.damage(t, 2, p); },
     badge: p => p.v.fuse === 1 ? ['霸王', '中'] : null}
 ]);
 
@@ -252,7 +252,7 @@ add('niudun', '牛敦', '炉火铁匠', '战', '051', 4, '烫手的活，才叫�
 add('bixiang', '毕响', '车队鞭手', '射', '006', 4, '别吵，让我响完！', [
   {id: 'flare', tank: ['flare', 3], n: '炽热', tag: '蓄力技', d: '蓄力技（0/3），你每造成1点伤害，获得1点蓄力值。每名角色的回合开始时，你可以消耗3点蓄力值，摸三张牌。',
     onDeal(G, p, t, n) { p.v.flare = Math.min(3, (p.v.flare || 0) + n); }, badge: p => ['蓄力', p.v.flare || 0],
-    async seePrep(G, p, q) { if ((p.v.flare || 0) < 3 || !await G.yes(p, `「炽热」：消耗 3 点蓄力值，摸三张牌？（${q === p ? '你' : q.n}的回合开始）`, () => true)) return; p.v.flare -= 3; await G.skill(p, '炽热', '消耗 3 点蓄力值'); await G.draw(p, 3); }},
+    async seeStart(G, p, q) { if ((p.v.flare || 0) < 3 || !await G.yes(p, `「炽热」：消耗 3 点蓄力值，摸三张牌？（${q === p ? '你' : q.n}的回合开始）`, () => true)) return; p.v.flare -= 3; await G.skill(p, '炽热', '消耗 3 点蓄力值'); await G.draw(p, 3); }},
   {id: 'volley', n: '飞炮', tag: '触发', d: '当其他角色于你的回合外受到伤害后，若伤害来源不为你，你可以对其使用一张无距离限制的【突袭】。',
     async seeDamage(G, p, t, src) { if (t === p || src === p || G.cur === p || !t.alive || !G.can(p, t)) return;
       const c = await G.respond(p, `「飞炮」：${t.n}受到伤害，对其使用一张【突袭】？`, c => G.kind(p, c) === 'hit', l => { const a = t.eq.a?.k, ok = l.filter(c => p.eq.w?.k === 'blade' || !(a === 'cape' && !c.nat && p.eq.w?.k !== 'fan' || a === 'wood' && !red(c))); return G.att(p, t) >= .8 && ok.length ? G.cheap(p, ok)[0] : null; });
@@ -262,7 +262,7 @@ add('bixiang', '毕响', '车队鞭手', '射', '006', 4, '别吵，让我响完
 add('ancheng', '安澄', '醒茶掌柜', '辅', '007', 4, '喝完这杯，再说累不累。', [
   {id: 'dream', n: '梦蝶', tag: '转换技', d: '转换技，每轮限两次，一名角色的回合开始时，你可以：\n阳：若其判定区里有牌，你获得其一张牌，否则你摸一张牌。\n阴：弃置一张手牌，令其获得1点护盾。',
     badge: p => [p.v.yin ? '阴' : '阳', ''],
-    async seePrep(G, p, q) {
+    async seeStart(G, p, q) {
       if ((p.r.dream || 0) >= 2) return; const who = q === p ? '你' : q.n, done = () => { p.r.dream = (p.r.dream || 0) + 1; p.v.yin = !p.v.yin; };
       if (p.v.yin) { const [c] = await G.chooseCards(p, {title: `「梦蝶·阴」：弃置一张手牌，令${who}获得 1 点护盾？（${who}的回合开始）`, list: p.hand, min: 1, max: 1, opt: true, ai: () => { const [x] = G.cheap(p, p.hand); return x && q.shield < 5 && (q === p ? p.hand.length > 1 : G.att(p, q) <= -.8) && G.val(p, x) < 4 ? [x] : []; }});
         if (!c) return; done(); await G.skill(p, '梦蝶·阴', '', [q]); await G.discard(p, [c]); if (q !== p) G.help(p, q, .5); await G.addShield(q, 1); return; }
@@ -274,7 +274,7 @@ add('ancheng', '安澄', '醒茶掌柜', '辅', '007', 4, '喝完这杯，再说
       const pub = !q.hand.includes(c); await G.steal(p, q, c); G.log(`${G.nm(p)}获得${q === p ? '自己' : G.nm(q)}的${pub ? G.cn(c) : '一张手牌'}`); await G.ev('move', {from: q, to: p, n: 1});
     }},
   {id: 'awaken', once: 'woke', n: '天人', tag: '限定技', d: '限定技，你的回合开始时，你可以选择至多三名角色，令其各复原角色牌并获得1点护盾，然后你获得这些角色判定区里的所有牌。',
-    async prep(G, p) {
+    async turnStart(G, p) {
       if (p.v.woke) return; const w = t => t.shield < 5 ? 1 + (t.stun ? 4 : 0) + (t.link ? .5 : 0) + t.judge.filter(j => jk(j) !== 'storm').length * 3 : 0, best = () => [p, ...G.pals(p)].sort((a, b) => w(b) - w(a)).slice(0, 3);
       const ts = await G.chooseTargets(p, {title: '「天人」：选择至多三名角色，复原角色牌并各获得 1 点护盾，你获得其判定区里的牌', list: G.alive(), min: 1, max: 3, opt: true, ai: () => { const l = best(); return l.reduce((n, t) => n + w(t), 0) >= (p.hp <= 2 ? 1 : 4) || G.round >= 3 && l.length === 3 ? l : []; }});
       if (!ts.length) return; p.v.woke = 1; await G.skill(p, '天人', '', ts); for (const t of ts) { if (t !== p) G.help(p, t, .8); t.stun = t.link = false; await G.ev('mark', {p: t}); await G.addShield(t, 1); }

@@ -447,10 +447,11 @@ class Game {
   }
   skillOk(p, s) { return !!s.act && (!s.act.can || !!s.act.can(this, p)); }
   async turn(p) {
-    this.cur = p; this.ph = ''; this.turnNo++; for (const q of this.ps) q.t = {}; this.log(`—— ${p.n}的回合 ——`, 'turn'); await this.ev('turn', {p});
+    this.cur = p; this.ph = p.stun ? '' : 'start'; this.turnNo++; for (const q of this.ps) q.t = {}; this.log(`—— ${p.n}的回合 ——`, 'turn'); await this.ev('turn', {p});
     if (p.stun) { p.stun = false; this.log(`${this.nm(p)}翻回正面，跳过这个回合`); await this.ev('mark', {p}); return; }
-    await this.all('seeTurn', p); await this.each(p, 'prep'); await this.all('seePrep', p); if (!p.alive || this.over) return; let skip = false;
-    let noDraw = false;
+    // 回合开始阶段：先是“回合开始时”的技能（早于其他人的、自己的、大家的），再是“准备阶段”的技能
+    await this.all('seeTurn', p); await this.each(p, 'turnStart'); if (!p.alive || this.over) return; await this.all('seeStart', p); if (!p.alive || this.over) return; await this.each(p, 'prep'); if (!p.alive || this.over) return;
+    let skip = false, noDraw = false;
     this.ph = 'judge'; if (!this.any(p, 'noJudge')) for (const j of p.judge.slice().reverse()) { // 判定阶段：后放的先判
       if (!p.alive || this.over) return; const c = j.c, k = jk(j), i = p.judge.indexOf(j); if (i < 0) continue; p.judge.splice(i, 1); const off = await this.nullified(p, p, k, true); let away = true;
       if (!off) { const f = await this.flip(p, CD.KINDS[k].n); if (this.over) { this.disc.push(c); return; }
@@ -463,7 +464,9 @@ class Game {
     this.ph = 'draw'; if (!noDraw) await this.draw(p, 2 + this.sum(p, 'drawN')); if (!skip && p.alive && !this.over) { this.ph = 'play'; await this.play(p); }
     if (!p.alive || this.over) return;
     this.ph = 'drop'; let n = 0; if (!this.any(p, 'noDiscard')) await this.each(p, 'preDiscard'); if (!p.alive || this.over) return; this.inDiscard = true; if (!this.any(p, 'noDiscard')) { n = Math.max(0, p.hand.length - this.handLimit(p)); if (n) await this.discard(p, await this.chooseCards(p, {title: `手牌超过上限，弃 ${n} 张`, list: p.hand, min: n, max: n, ai: () => this.cheap(p, p.hand).slice(0, n)})); }
-    this.inDiscard = false; if (!p.alive || this.over) return; await this.each(p, 'afterDiscard', n); await this.each(p, 'end'); await this.all('turnEnd', p);
+    this.inDiscard = false; if (!p.alive || this.over) return; await this.each(p, 'afterDiscard', n); if (!p.alive || this.over) return;
+    // 回合结束阶段：先是“结束阶段”的技能，再是“回合结束时”的技能
+    this.ph = 'finish'; await this.ev('phase'); await this.each(p, 'end'); if (!p.alive || this.over) return; await this.all('turnEnd', p);
   }
   async run() {
     for (const p of this.ps) for (let i = 0; i < 4; i++) p.hand.push(this.top()); await this.ev('start'); for (const p of this.order(this.ps.find(p => p.role === 'keeper'))) await this.passBane(p, p.hand.slice()); await this.all('start');
