@@ -10,6 +10,7 @@ const H = {};
 const add = (id, n, t, fac, no, hp, line, skills, x = {}) => { H[id] = {id, n, title: t, fac, no, hp, line, skills, ...x}; };
 /* 放在别人身上的标记（p.m.名字）怎么显示：tag 头像角标，say 状态说明，bad 表示会妨碍对方（红色） */
 const M = CD.MARKS = {}, mark = (k, o) => { M[k] = o; };
+mark('safe', {tag: () => '非熄灯客', say: () => '「明察」查过，不是熄灯客'});
 mark('needle', {bad: true, tag: v => '弹' + SUITS[v.c.s], say: v => `有一张${SUITS[v.c.s]}花色的“弹”`});
 mark('moon', {tag: v => '月 ' + v, say: v => `${v} 枚“月”`});
 mark('king', {tag: v => '霸王 ' + v.length, say: v => `${v.length} 张“霸王”`});
