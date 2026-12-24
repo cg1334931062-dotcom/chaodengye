@@ -419,7 +419,11 @@ function hand(s) {
 }
 function result() {
   const w = G.won(me), even = G.over.side === 'draw'; if (req) { req = null; } rec.n = (rec.n || 0) + 1; rec.w = (rec.w || 0) + (w ? 1 : 0); store.set('rec', rec); if (!even) SND.fx(w ? 'win' : 'fail'); if (G.over.side === 'keeper') sky(1);
-  modal(say(even ? 'leave' : w ? 'win' : 'lose', even ? '平局' : w ? '你赢了' : '你输了', `<p class="lead">${G.over.why}。</p>${stats([['round', '打了', G.round + ' 轮'], ['sword', '你的伤害', me.dealt], ['out', '击倒', me.kills]])}`, '') + `<div class="res">${G.ps.map(p => `<div class="${G.won(p) ? 'w' : ''} ${p.alive ? '' : 'x'}">${fc(p)}<b>${p.n}${p === me ? '（你）' : ''}</b><span class="rn">${mark(p.role)}${ROLES[p.role].n}</span><span>${p.alive ? '存活' : '出局'}</span><span class="kd">${ic('sword')}${p.dealt}${ic('out')}${p.kills}</span></div>`).join('')}</div><div class="row"><button id="r1">回首页</button><button id="r2">换角色</button><button class="ok" id="r3">再来一局</button></div>`, '', null);
+  /* 先看谁赢：胜方放大排在前面，出局的人只要阵营赢了也算；存活与否只作小字 */
+  const SIDE = {keeper: '掌灯人一方', snuff: '熄灯客', loner: '独行者'}, win = G.ps.filter(p => G.won(p)), rest = G.ps.filter(p => !G.won(p)), nm = p => `<b>${p.n}${p === me ? '<u>你</u>' : ''}</b>`, rn = p => `<span class="rn">${mark(p.role)}${ROLES[p.role].n}</span>`, kd = p => `<span class="kd">${ic('sword')}${p.dealt}${ic('out')}${p.kills}</span>`, out = p => p.alive ? '' : '<em class="ko">出局</em>';
+  modal(say(even ? 'leave' : w ? 'win' : 'lose', even ? '平局' : w ? '你赢了' : '你输了', `<p class="lead">${even ? '' : `<b>${SIDE[G.over.side]}获胜</b>，`}${G.over.why}。</p>${stats([['round', '打了', G.round + ' 轮'], ['sword', '你的伤害', me.dealt], ['out', '击倒', me.kills]])}`, '')
+    + (even ? '' : `<h3 class="rh"><i>胜</i>${SIDE[G.over.side]}</h3><div class="wins${win.length < 2 ? ' one' : ''}">${win.map(p => `<div><span class="wp">${ART.portrait(p.h.id)}${out(p)}</span>${nm(p)}${rn(p)}${kd(p)}</div>`).join('')}</div><h3 class="rh no"><i>负</i>其他人</h3>`)
+    + `<div class="res">${rest.map(p => `<div>${fc(p)}<p>${nm(p)}${out(p)}</p>${rn(p)}${kd(p)}</div>`).join('')}</div><div class="row"><button id="r1">回首页</button><button id="r2">换角色</button><button class="ok" id="r3">再来一局</button></div>`, '', null);
   const h = me.h.id; $('r1').onclick = () => { G = null; close(); home(); }; $('r2').onclick = () => { G = null; close(); sky(0); pick(); }; $('r3').onclick = () => { G = null; close(); sky(0); start(h); };
 }
 home();
