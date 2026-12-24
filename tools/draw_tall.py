@@ -1,10 +1,11 @@
-# 把立绘重画成整张牌的比例（930:1338）。用法：IMG_API=… RK=… python3 draw_tall.py 角色id…  密钥只从环境变量读
+# 把立绘重画成整张牌的比例（930:1338）。用法：IMG_API=… RK=… python3 draw_tall.py 角色id…  密钥只从环境变量读。画完每张都要放大看手，坏手一律重画
 import os,sys,json,time,base64,io,urllib.request,concurrent.futures as cf
 from PIL import Image
 import draw as A
 P=('Redraw this exact character as a taller vertical illustration in the same anime style: same face, hairstyle, clothing, colors, props, expression and night harbor background. '
  'Pull the camera back so the complete figure fits comfortably: the whole head, hair, hat, both hands and the whole prop are fully inside the picture with clear space above the head and at both sides, body visible down to the thighs. '
  'The face is large and sits between 18 and 42 percent of the height from the top, figure slightly right of center. The scenery and clothing continue naturally all the way down to the bottom edge; nothing important in the lowest third or in the far upper left corner. '
+ 'Hands anatomically correct: each visible hand has exactly five separate fingers with natural proportions and joints, two arms in total, and a believable grip on anything held. '
  'Full bleed picture, no border, no frame, no text, no letters, no logo, no watermark.')
 def one(k):
     f='tall/h-'+k
@@ -12,7 +13,7 @@ def one(k):
     if os.path.exists(f+'.id'): tid=open(f+'.id').read()
     else:
         b=io.BytesIO();Image.open(f'full/h-{k}.jpg').convert('RGB').save(b,'JPEG',quality=88)
-        r=A.req('/v1/images/edits',{'model':'gpt-image-2.6-sunburst','prompt':P,'image':'data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode(),'async':True,'n':1,'size':'1024x1472','quality':'medium','output_format':'jpeg','output_compression':92});tid=r.get('task_id')
+        r=A.req('/v1/images/edits',{'model':A.MODEL,'prompt':P,'image':'data:image/jpeg;base64,'+base64.b64encode(b.getvalue()).decode(),'async':True,'n':1,'size':'1024x1472','quality':'medium','output_format':'jpeg','output_compression':92});tid=r.get('task_id')
         if not tid: return k,r
         open(f+'.id','w').write(tid)
     t=time.time()

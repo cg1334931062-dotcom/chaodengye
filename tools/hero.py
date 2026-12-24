@@ -5,7 +5,8 @@
   diff 清单.txt                  牌面清单和上次同步比，列出新卡、改过的卡（每行：id 修改时间 文件名）
   new 编号_原型名.png            按私有的对应表和设定集生成待填的 编号.json
   add 编号                       检查 编号.json，换牌名，写进 heroes.js 和 rules.js
-  art 编号                       出两张图并压缩（环境变量 RK=密钥）
+  art 编号 [h|f]                 出两张图并压缩（环境变量 RK=密钥），切出放大图用来看手；加 h 或 f 是重画：h 两张都重画，f 只重画角色牌那张
+  hands 编号                     放大图逐张看过、手都没问题后登记；没登记的 check 和 ship 都不放行
   check 编号 [编号…]             一次跑完所有检查
   ship "提交说明"                裁字体、盖指纹、提交、推送
   done 编号 [编号…] 清单.txt     上线后更新同步清单
@@ -115,17 +116,36 @@ def add(no):
     open(f, 'w', encoding='utf-8').write(t[:i] + stub + t[i:])
     print('已写入 js/heroes.js 和 test/rules.js。接着写技能逻辑（对照 docs/技能钩子.md）和测试，把“还没写”都换掉。')
 
-def art(no):
+HANDS = f'{DRAW}/待看手.json'
+def unseen(): return load(HANDS) if os.path.exists(HANDS) else []
+def zoom(k):
+    """每张原图切成四块、放大一倍，手指才数得清"""
+    from PIL import Image
+    out = f'/tmp/hands-{k}'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
+    for n, f in (('h', f'{DRAW}/full/h-{k}.jpg'), ('f', f'{DRAW}/tall/h-{k}.jpg')):
+        im = Image.open(f).convert('RGB'); W, H = im.size; w, h = int(W * .56), int(H * .56)
+        for i, (x, y) in enumerate(((0, 0), (W - w, 0), (0, H - h), (W - w, H - h))): im.crop((x, y, x + w, y + h)).resize((w * 2, h * 2), Image.LANCZOS).save(f'{out}/{n}{i + 1}.jpg', quality=90)
+    return out
+def hands(no):
+    k = spec(no)['id']; l = unseen()
+    if k not in l: die(k, '没有待看的图')
+    save(HANDS, [x for x in l if x != k]); print('已登记', k, '的手没有问题')
+
+def art(no, redo=''):
+    if redo not in ('', 'h', 'f'): die('重画只能写 h 或 f')
     s = spec(no); k = s['id']; w = scan(s['外形英文'])
     if w: die('外形描述里有不能写的词', w)
     if not os.environ.get('RK'): die('缺环境变量 RK（接口密钥）。只在运行时传，不写进任何文件')
     looks = TOOLS + '/looks.json'; d = load(looks); d[k] = s['外形英文']; save(looks, d); env = {**os.environ, 'IMG_API': CONF['接口'], 'GAME': GAME, 'DRAW': DRAW}
+    for d in {'h': ('full', 'tall'), 'f': ('tall',)}.get(redo, ()):
+        for x in ('jpg', 'id'): os.path.exists(p := f'{DRAW}/{d}/h-{k}.{x}') and os.remove(p)
+    save(HANDS, sorted({*unseen(), k}))
     for cmd, out in ((['draw.py', 'h-' + k], f'full/h-{k}.jpg'), (['draw_tall.py', k], f'tall/h-{k}.jpg')):
         subprocess.run(['python3', f'{TOOLS}/{cmd[0]}', *cmd[1:]], cwd=DRAW, env=env)
-        if not os.path.exists(f'{DRAW}/{out}'): die('没画出来：看上一行的报错。被误判违规就换个说法；重画先删', out, '和同名 .id')
+        if not os.path.exists(f'{DRAW}/{out}'): die('没画出来：看上一行的报错。被误判违规就换个说法；重画加 h 或 f')
     subprocess.run(['python3', TOOLS + '/shrink.py'], check=True, env=env)
     shutil.copy(f'{DRAW}/full/h-{k}.jpg', f'{ROOT}/game-art/原图/'); shutil.copy(f'{DRAW}/tall/h-{k}.jpg', f'{ROOT}/game-art/原图-竖版/')
-    print(f'画好了：{GAME}/art/h-{k}.webp 和 f-{k}.webp。用 Read 看一眼：人物完整、脸在上半部、没有文字。')
+    print(f'画好了：{GAME}/art/h-{k}.webp 和 f-{k}.webp。先看整张：人物完整、脸在上半部、没有文字。\n再看手：{zoom(k)}/ 里 8 张放大图逐张打开，每只手数手指。多指少指、畸形、多手断手、握持不对，有一处就重画（art {no} h 或 f）。都没问题再运行 hands {no}')
 
 def check(*nos):
     S = [spec(n) for n in nos]; ids = [s['id'] for s in S]; D = heroes(); bad = []; warn = []
@@ -133,6 +153,7 @@ def check(*nos):
     if '还没写' in src + rules: bad.append('还有“还没写”的占位')
     for s in S:
         h = D['H'].get(s['id'])
+        if s['id'] in unseen(): bad.append(f"{s['名']} 的图还没放大看过手，看完用 hands 登记")
         if not h: bad.append(f"{s['名']} 不在 heroes.js 里"); continue
         got = (h['n'], h['title'], h['fac'], h['hp'], h.get('max') or h['hp'], h['line'], h['sex']); want = (s['名'], s['称号'], s['定位'], s['体力'], s['上限'] or s['体力'], s['台词'], 'f' if s['性别'] == '女' else 'm')
         if got != want: bad.append(f'{s["名"]} 资料对不上：{got} ≠ {want}')
@@ -179,6 +200,7 @@ def fonts():
     return out
 
 def ship(msg):
+    if l := unseen(): die('这些图还没看过手，看完用 hands 登记', *l)
     if w := scan(msg): die('提交说明里有不能公开的词', w)
     if m := fonts(): print('！', *m)
     old = must(['git', 'rev-parse', 'HEAD']).strip(); must(['git', 'add', '-A'])
@@ -209,6 +231,6 @@ def done(*a):
     save(STATE, st); save(MAP, mp); print('同步清单已更新，共', len(st['cards']), '张')
 
 if __name__ == '__main__':
-    c = {f.__name__: f for f in (setup, diff, new, add, art, check, ship, done)}
+    c = {f.__name__: f for f in (setup, diff, new, add, art, hands, check, ship, done)}
     if len(sys.argv) < 2 or sys.argv[1] not in c: print(__doc__); sys.exit(1)
     c[sys.argv[1]](*sys.argv[2:])

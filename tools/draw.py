@@ -1,9 +1,9 @@
-# 立绘、牌面、背景的提示词和出图。用法：IMG_API=接口地址 RK=密钥 python3 draw.py h-角色id…（不写 = 全部没画的），图存到当前目录的 full/
+# 立绘、牌面、背景的提示词和出图。画完每张都要放大看手，坏手一律重画（见 docs/新角色流程.md）。用法：IMG_API=接口地址 RK=密钥 python3 draw.py h-角色id…（不写 = 全部没画的），图存到当前目录的 full/
 import os,sys,json,time,urllib.request,concurrent.futures as cf
-B=os.environ['IMG_API'];K=os.environ['RK']
+B=os.environ['IMG_API'];K=os.environ['RK'];MODEL='gpt-image-2.6'
 ST='Modern anime key visual: crisp clean line art, cel shading with two-tone shadows, vivid saturated colors, glowing lantern rim light, lively expression'
 P=(' Vertical portrait, one character only, head and shoulders to waist, face large, clearly visible and unobstructed in the upper half of the picture, figure slightly right of center, calmer area in the lower third and along the left edge.'
-   ' Setting: a fictional old Chinese harbor town at night during a lantern festival. Original character design, tasteful fully covered clothing. No text, no letters, no logo, no watermark, no border, no frame.')
+   ' Setting: a fictional old Chinese harbor town at night during a lantern festival. Original character design, tasteful fully covered clothing. Hands anatomically correct: each visible hand has exactly five separate fingers with natural proportions and joints, two arms in total, and a believable grip on anything held. No text, no letters, no logo, no watermark, no border, no frame.')
 H=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'looks.json'),encoding='utf-8'))
 C={
 'hit':'a small curved short blade slicing diagonally with one bright red streak of motion','dodge':'a pair of light blue cloth sleeves and a trailing afterimage silhouette of a nimble figure leaping sideways, simplified single figure seen from behind',
@@ -29,7 +29,7 @@ def one(a):
     if os.path.exists(f+'.jpg'): return a,'已有'
     if os.path.exists(f+'.id'): tid=open(f+'.id').read()
     else:
-        r=req('/v1/images/generations',{'model':'gpt-image-2.6-sunburst','prompt':d,'async':True,'n':1,'size':size,'quality':'medium','output_format':'jpeg','output_compression':92});tid=r.get('task_id')
+        r=req('/v1/images/generations',{'model':MODEL,'prompt':d,'async':True,'n':1,'size':size,'quality':'medium','output_format':'jpeg','output_compression':92});tid=r.get('task_id')
         if not tid: return a,r
         open(f+'.id','w').write(tid)
     t=time.time()
