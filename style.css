@@ -1,6 +1,6 @@
-@font-face{font-family:Deng;src:url(font/deng.woff2?v=981e02b7) format("woff2");font-display:swap}
+@font-face{font-family:Deng;src:url(font/deng.woff2?v=cd3d0c64) format("woff2");font-display:swap}
 @font-face{font-family:Bi;src:url(font/bi.woff2?v=08b2d4af) format("woff2");font-display:swap}
-@font-face{font-family:Hua;src:url(font/deng.woff2?v=981e02b7) format("woff2");font-display:swap;unicode-range:U+2660-2667}
+@font-face{font-family:Hua;src:url(font/deng.woff2?v=cd3d0c64) format("woff2");font-display:swap;unicode-range:U+2660-2667}
 :root{color-scheme:dark;--ink:#14262b;--paper:#f3e6cc;--red:#d64f2c;--gold:#e6b653;--sea:#1d4650;--deep:#10272d;--line:#3a636b;--txt:#f1ead9;--dim:#b4c4c0;--d:0;--board:#0b1d22;--harm:#ff6a42;--help:#86dca4;--soft:#e3d2ae;
   --dn:"Deng","Kaiti SC","STKaiti","KaiTi",serif;--bi:"Bi","Deng","KaiTi",serif;--ui:"Hua","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
@@ -120,7 +120,7 @@ h1,h2,h3,p{margin:0}
 .card .c1{position:absolute;left:6px;top:3px;line-height:1.05;text-align:center}.card .c1 b{display:block;font-size:21px}.card .c1 i{font:normal 21px/1 var(--dn)}.card .c1{text-shadow:0 0 2px var(--paper),0 0 2px var(--paper),0 0 3px var(--paper),0 0 4px var(--paper)}
 .s0,.s1{color:#c42f1d}.s2,.s3{color:#1d252b}
 .card svg{position:absolute;left:10px;top:20px;width:74px;height:74px;z-index:-1;mix-blend-mode:multiply}.card{isolation:isolate}.card .cn{position:absolute;left:0;right:0;bottom:5px;font:400 20px var(--dn)}
-.card .nat{position:absolute;right:5px;top:5px;font:400 15px/20px var(--dn);width:20px;border-radius:50%;color:#fff;background:#d2481f}.card .nat.T{background:#4b57b5}.card.d{background:#e2dfe2}.card.t{background:#e9e9d6}.card.e{background:#e9d5ab}
+.card .nat{position:absolute;right:5px;top:5px;font:400 15px/20px var(--dn);width:20px;border-radius:50%;color:#fff;background:#d2481f}.card .nat.T{background:#4b57b5}.card .nat.G{background:#7a3f9b}.card.d{background:#e2dfe2}.card.t{background:#e9e9d6}.card.e{background:#e9d5ab}
 .card.back{background:var(--sea) url(art/back.webp) center/cover;border:3px solid var(--paper)}
 #mine{background:var(--board);display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:10px 18px 12px;max-width:1320px;width:100%;margin:auto;border-radius:14px 14px 0 0;box-shadow:0 0 0 0 #e6b65300;transition:box-shadow .3s}#mine.need{box-shadow:0 -2px 0 0 var(--gold),0 -10px 30px #e6b6532e}
 #me .seat{position:relative;width:100%;height:100%;min-height:196px;transform:none}#me .seat .eqs{display:none}#me .seat.turn{box-shadow:0 0 0 3px var(--gold),0 0 22px #e6b65370}
