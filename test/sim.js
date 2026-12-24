@@ -1,11 +1,11 @@
-// 电脑自对局：查规则漏洞（牌数守恒、异常、卡死）并统计胜率。用法 node test/sim.js 局数 人数 [角色id…]；写了角色就让其每局都上场，并列出其技能的发动次数
+// 电脑自对局：查规则漏洞（牌数守恒、异常、卡死）并统计胜率。用法 node test/sim.js 局数 人数 [角色id…]；写了角色就让其每局都上场，并列出其技能的发动次数；LAMP=0 则不发四象灯，用来对比
 require('../js/engine.js'); require('../js/heroes.js'); const CD = globalThis.CD;
 (async () => {
   const N = +process.argv[2] || 500, S = +process.argv[3] || 8, side = {}, H = {}, use = {}, must = process.argv.slice(4); let R = 0, dead2 = 0, long = 0; const fail = [];
   for (let g = 0; g < N; g++) {
     let x = g * 7919 + 13; const rnd = () => (x = (x * 1103515245 + 12345) % 2147483648) / 2147483648, sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const roles = sh(CD.SETUPS[S].slice()), pool = sh(CD.HERO_IDS.slice()), heroes = must.length ? sh(must.concat(pool.filter(x => !must.includes(x))).slice(0, S)) : pool.slice(0, S); let steps = 0;
-    const G = new CD.Game({roles, heroes, seed: g, human: -1, io: {ev(e) { if (++steps > 60000) throw Error('卡死'); if (e.t === 'skill') use[e.n] = (use[e.n] || 0) + 1; if (e.t === 'turn') check(G); }}});
+    const G = new CD.Game({roles, heroes, seed: g, human: -1, lamp: process.env.LAMP === "0" ? false : undefined, io: {ev(e) { if (++steps > 60000) throw Error('卡死'); if (e.t === 'skill') use[e.n] = (use[e.n] || 0) + 1; if (e.t === 'turn') check(G); }}});
     try { await G.run(); check(G); } catch (e) { fail.push([g, e.stack.split('\n').slice(0, 5).join(' | ')]); continue; }
     side[G.over.side] = (side[G.over.side] || 0) + 1; R += G.round; long = Math.max(long, G.round);
     for (const p of G.ps) { const h = H[p.n] = H[p.n] || {n: 0, w: 0, d: 0}; h.n++; h.w += G.won(p) ? 1 : 0; h.d += p.dealt; if (!p.alive) dead2++; }
