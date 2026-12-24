@@ -1,31 +1,92 @@
-/* 音乐和音效全部实时合成，没有音频文件。 */
+/* 声音：背景音乐实时合成；音效的配方在 sounds.js，首页载完才取，第一次点击后趁空闲逐个合成好。没有音频文件。
+   线路：音效 → 左右声道 → 音效音量 →（一份进混响）→ 压缩器 → 总开关；音乐 → 音乐音量 → 遇到大动静时自动让一让 → 总开关。 */
 (function (root) {
 'use strict';
-let ac, master, music, timer, noiseBuf, on = true, step = 0;
+const CD = root.CD = root.CD || {}, node = typeof document === 'undefined';
+let ac, W, noiseBuf, on = true, step = 0, vol = {music: .7, fx: .7}; const curve = v => v * v / .49; // 滑条 0.7 是原来的音量
 const now = () => ac.currentTime;
-function init() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
-  const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
-  ac = new AC(); master = ac.createGain(); master.gain.value = on ? .7 : 0; master.connect(ac.destination);
-  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  music = ac.createGain(); music.gain.value = .3; const dl = ac.createDelay(1), fb = ac.createGain(); dl.delayTime.value = .42; fb.gain.value = .34; music.connect(master); music.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(master);
-  // 潮声：缓慢起伏的滤波噪声
-  const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); n.buffer = noiseBuf; n.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .035; l.frequency.value = .09; lg.gain.value = .022; l.connect(lg); lg.connect(g.gain); n.connect(f); f.connect(g); g.connect(master); n.start(); l.start();
-  timer = setInterval(tick, 480);
+/* 搭线路。测试时可以换成离线的声卡 */
+function wire(ac) {
+  const G = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, w = {};
+  w.master = G(1, ac.destination); const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 8; c.ratio.value = 4; c.attack.value = .004; c.release.value = .18; c.connect(w.master);
+  w.fx = G(curve(vol.fx) * 1.1, c); w.duck = G(1, w.master); w.music = G(.21 * curve(vol.music), w.duck); w.tide = G(.7 * curve(vol.music), w.duck);
+  const L = ac.sampleRate * 1.3 | 0, ir = ac.createBuffer(2, L, ac.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let y = 0; for (let i = 0; i < L; i++) { const x = i / L; y += (Math.random() * 2 - 1 - y) * (.5 - .38 * x); d[i] = i < 400 ? 0 : y * Math.pow(1 - x, 3.2); } }
+  const cv = ac.createConvolver(); cv.buffer = ir; w.room = G(.34, cv); cv.connect(w.fx); return w;
 }
-function tone(f, t, dur, vol, type = 'triangle', out = master, slide) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .05); }
-function hiss(t, dur, vol, freq, type = 'bandpass') { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(f); f.connect(g); g.connect(master); s.start(t, Math.random()); s.stop(t + dur); }
-// 五声音阶随机游走，每八拍落回主音
+function init() {
+  const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
+  if (!ac) {
+    ac = new AC(); W = wire(ac); W.master.gain.value = on ? 1 : 0; noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const dl = ac.createDelay(1), fb = ac.createGain(); dl.delayTime.value = .42; fb.gain.value = .34; W.music.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(W.duck);
+    // 潮声：缓慢起伏的滤波噪声
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); n.buffer = noiseBuf; n.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .035; l.frequency.value = .09; lg.gain.value = .022; l.connect(lg); lg.connect(g.gain); n.connect(f); f.connect(g); g.connect(W.tide); n.start(); l.start();
+    setInterval(tick, 480); load().then(brew);
+  }
+  wake();
+}
+/* 手机上切走再回来、来电话之后，声音会被系统停掉：回到页面或再点一下就接上 */
+const wake = () => { if (ac && ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {}); };
+if (!node) { document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend().catch(() => {}); else wake(); }); for (const t of ['pointerup', 'keydown']) document.addEventListener(t, wake, {passive: true}); }
+
+/* ---------- 音乐：五声音阶随机游走，每八拍落回主音 ---------- */
+function tone(f, t, dur, v, type) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(W.music); o.start(t); o.stop(t + dur + .05); }
 const SC = [146.8, 174.6, 196, 220, 261.6, 293.7, 349.2, 392, 440, 523.3]; let pos = 4;
-function tick() { if (!on || document.hidden) return; const b = step++ % 16, t = now() + .02; if (b === 0) { tone(73.4, t, 3.4, .5, 'sine', music); pos = [2, 4, 5][step % 3]; } if (b === 8) tone([98, 110, 87.3][(step >> 4) % 3], t, 3, .42, 'sine', music);
-  if (b % 2 === 0 ? Math.random() < .68 : Math.random() < .2) { pos = Math.max(0, Math.min(9, pos + [-2, -1, -1, 1, 1, 2][Math.random() * 6 | 0])); tone(SC[pos], t, 1.7, .3, 'triangle', music); tone(SC[pos] * 2, t, .7, .07, 'sine', music); } }
-const FX = {
-  card: t => hiss(t, .12, .32, 2600), draw: t => hiss(t, .09, .2, 3600), pick: t => tone(700, t, .06, .1, 'sine'),
-  hit: t => { hiss(t, .16, .7, 700, 'lowpass'); tone(150, t, .26, .55, 'sine', master, 48); }, lose: t => tone(260, t, .4, .25, 'triangle', master, 110), block: t => { tone(1250, t, .22, .16, 'square'); tone(1870, t, .3, .1, 'sine'); },
-  heal: t => [392, 523, 659].forEach((f, i) => tone(f, t + i * .08, .5, .2, 'sine')), skill: t => { tone(587, t, .5, .18); tone(880, t + .07, .6, .14); }, miss: t => hiss(t, .22, .34, 1300),
-  flip: t => { hiss(t, .06, .3, 3000); tone(440, t + .12, .16, .12); }, turn: t => { tone(880, t, .07, .2, 'square'); tone(660, t + .11, .08, .16, 'square'); }, ask: t => { tone(660, t, .18, .18, 'sine'); tone(990, t + .1, .26, .16, 'sine'); },
-  die: t => { tone(98, t, 2.4, .6, 'sine'); tone(147, t, 1.8, .24); tone(233, t, 1.1, .12); }, round: t => { tone(196, t, 2.2, .4, 'sine'); tone(392, t, 1.6, .13, 'sine'); },
-  win: t => [294, 392, 440, 587, 784].forEach((f, i) => tone(f, t + i * .15, 1.1, .26)), fail: t => [392, 349, 294, 220].forEach((f, i) => tone(f, t + i * .22, 1.1, .24))
-};
-root.CD.AUDIO = {init, fx(n) { if (ac && on && FX[n]) try { FX[n](now() + .005); } catch (e) { /* 声音失败不影响对局 */ } }, set(v) { on = v; if (master) master.gain.value = v ? .7 : 0; }, get on() { return on; }};
-})(window);
+function tick() { if (!on || !vol.music || document.hidden || ac.state !== 'running') return; const b = step++ % 16, t = now() + .02; if (b === 0) { tone(73.4, t, 3.4, .5, 'sine'); pos = [2, 4, 5][step % 3]; } if (b === 8) tone([98, 110, 87.3][(step >> 4) % 3], t, 3, .42, 'sine');
+  if (b % 2 === 0 ? Math.random() < .68 : Math.random() < .2) { pos = Math.max(0, Math.min(9, pos + [-2, -1, -1, 1, 1, 2][Math.random() * 6 | 0])); tone(SC[pos], t, 1.7, .3, 'triangle'); tone(SC[pos] * 2, t, .7, .07, 'sine'); } }
+function duck(to, sec) { const g = W.duck.gain, t = now(); g.cancelScheduledValues(t); g.setTargetAtTime(to, t, .04); g.setTargetAtTime(1, t + sec, .35); }
+
+/* ---------- 音效：合成、存好、播放 ---------- */
+let loading = null; const bufs = new Map(), queue = [];
+function load() { return loading ||= new Promise(ok => { if (CD.VOICE) { ok(); return; } const s = document.createElement('script'); s.src = document.getElementById('voices').href; s.onload = ok; s.onerror = () => { loading = null; }; document.head.append(s); }); }
+function make(key, i) { let l = bufs.get(key); if (!l) bufs.set(key, l = []); if (l[i]) return l[i]; const d = CD.VOICE.render(key, i + 1), b = ac.createBuffer(1, d.length, CD.VOICE.SR); b.getChannelData(0).set(d); return l[i] = b; }
+let brewing = false;
+function brew() { // 每次只合成一条，不卡画面
+  if (brewing || !ac || !CD.VOICE) return; if (!brew.all) { brew.all = true; for (const [k, v] of Object.entries(CD.VOICE.V)) for (let i = 0; i < v.k; i++) queue.push([k, i]); }
+  brewing = true; const go = () => { const x = queue.shift(); if (!x) { brewing = false; return; } make(...x); setTimeout(go, 12); }; setTimeout(go, 200);
+}
+const live = [], last = new Map(); let turnOf = {};
+/* 放一声。同一声 70 毫秒内不重复；同时最多 7 声，再多就让最早的淡出 */
+function play(key, {v = 1, pan = 0, at = 0, room = 1, rate = 1} = {}) {
+  if (!ac || !on || !vol.fx || !CD.VOICE || document.hidden) return; const R = CD.VOICE.recipe(key); if (!R) return; const t = now() + .004 + at;
+  if (t - (last.get(key) ?? -9) < .07) return; last.set(key, t);
+  const n = R.k, i = n > 1 ? turnOf[key] = ((turnOf[key] ?? Math.random() * n | 0) + 1 + (n > 2 && Math.random() < .5)) % n : 0, s = ac.createBufferSource(), g = ac.createGain(); let out = g; // 变体轮着来，不连着放同一个
+  s.buffer = make(key, i); s.playbackRate.value = rate * (R.g === '角色技能' || n === 1 ? 1 : .97 + Math.random() * .06); g.gain.value = v * (.92 + Math.random() * .16); s.connect(g);
+  if (pan && ac.createStereoPanner) { out = ac.createStereoPanner(); out.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(out); } out.connect(W.fx); if (room && R.g !== '点按') out.connect(W.room);
+  s.start(t); const me = {g, end: t + s.buffer.duration}; live.push(me); s.onended = () => { const j = live.indexOf(me); if (j >= 0) live.splice(j, 1); out.disconnect(); };
+  if (live.length > 7) { const x = live.shift(); x.g.gain.setTargetAtTime(0, now(), .04); }
+  if (R.lv >= -19 && v > .6) duck(.45, Math.min(1.6, R.d * .7));
+}
+
+/* ---------- 对局里发生的事 → 该放哪几声（[代号, 音量, 延后秒数]） ---------- */
+const ARM = {twin: 'blade', blade: 'blade', frost: 'blade', maul: 'heavy', axe: 'heavy', sabre: 'pole', spear: 'pole', trident: 'pole', fan: 'fan', bow: 'bow', box: 'box'};
+const HURT = {blade: 'hurt-cut', pole: 'hurt-cut', heavy: 'hurt-blunt', bow: 'hurt-arrow', box: 'hurt-arrow'}, BY = {tide: 'hurt-wave', din: 'hurt-din', duel: 'hurt-cut', blaze: 'hurt-fire', storm: 'hurt-bolt'};
+const eq = k => k === 'frost' ? 'eq-frost' : 'eq-' + (ARM[k] || k); let owner = null, act = null;
+const skillKey = (p, n) => { if (!owner) { owner = {}; for (const h of Object.values(CD.HEROES)) for (const s of h.skills) owner[s.n] ||= h.id; } return `sk:${owner[n] || owner[n.split('·')[0]] || p.h.id}:${n}`; };
+function score(e, me) {
+  const p = e.p, w = p && p.eq && p.eq.w ? ARM[p.eq.w.k] : 'none', near = p === me || e.src === me || e.to === me || e.q === me || (e.ts && e.ts.includes(me)) ? 1 : .72, out = [], add = (k, v = 1, at = 0) => out.push([k, v * near, at]); // 和自己无关的事轻一些
+  switch (e.t) {
+    case 'use': { const k = e.kind; if (!e.resp) act = {p, k, w, nat: e.c && e.c.nat, ts: e.ts}; if (CD.KINDS[k].type === 'e') { add('use'); break; }
+      if (k === 'hit') { if (e.resp && act && act.k === 'duel') { add('clash'); break; } add('hit-' + w, e.resp ? .8 : 1); const nat = e.c && e.c.nat; if (nat) add(nat === 'F' ? 'flame' : 'spark', .7, .06); } else add(k, e.resp ? .85 : 1); break; }
+    case 'equip': add(eq(e.c.k)); break;
+    case 'skill': add(skillKey(p, e.n)); break;
+    case 'dmg': { if (e.lose) { add('lose'); break; } if (e.ab) add('shieldhit'); if (e.ab >= e.n) break;
+      const mine = act && (act.k === 'storm' || act.k === 'duel' ? act.p === p || act.ts.includes(p) : act.p === e.src && act.ts.includes(p)), nat = e.nat; add(nat === 'F' ? 'hurt-fire' : nat === 'T' ? 'hurt-bolt' : mine ? (act.k === 'hit' ? HURT[act.w] : BY[act.k]) || 'hurt' : 'hurt', e.ab ? .7 : 1); if (e.n > 1) add('big', Math.min(1.15, .65 + e.n * .15), .02); break; }
+    case 'draw': case 'move': for (let i = 0; i < Math.min(3, e.n); i++) add(e.t, 1 - i * .15, i * .09); break;
+    case 'discard': for (let i = 0; i < Math.min(3, e.cs.length); i++) add('discard', 1 - i * .15, i * .08); break;
+    case 'contest': add('contest'); if (p === me || e.q === me) add((p === me ? e.r : -e.r) > 0 ? 'cwin' : 'close', 1, .62); break;
+    case 'turn': act = null; add(p === me ? 'my' : 'turn'); break;
+    case 'scout': add(e.yes ? 'yes' : 'no'); break;
+    case 'round': out.push(['round', 1, 0]); break; case 'die': out.push(['die', 1, 0]); break;
+    case 'heal': case 'shield': case 'flip': case 'miss': case 'block': case 'dying': case 'pool': case 'take': case 'gift': case 'bane': case 'show': case 'mark': add(e.t);
+  }
+  return out;
+}
+CD.AUDIO = {init, load, score, wire, get vol() { return vol; }, get on() { return on; },
+  play(k, o) { try { play(k, o); } catch (e) { /* 声音失败不影响对局 */ } },
+  /* pan：-1 最左，1 最右；fast：快速模式，延后和余音都收短 */
+  ev(e, me, pan = 0, fast = false) { try { for (const [k, v, at] of score(e, me)) play(k, {v, pan, at: at * (fast ? .5 : 1), room: !fast}); } catch (x) { /* 同上 */ } },
+  audition(k) { init(); if (!ac) return; load().then(() => { duck(.12, 1.4); this.play(k, {}); }); },
+  set(v) { on = v; if (W) W.master.gain.setTargetAtTime(v ? 1 : 0, now(), .02); },
+  level(k, v) { vol = {...vol, [k]: v}; if (W) { const t = now(); if (k === 'fx') W.fx.gain.setTargetAtTime(curve(v) * 1.1, t, .02); else { W.music.gain.setTargetAtTime(.21 * curve(v), t, .02); W.tide.gain.setTargetAtTime(.7 * curve(v), t, .02); } } }};
+if (node) module.exports = CD.AUDIO;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -249,7 +249,7 @@ class Game {
     if (await this.anyA(t, 'prevent', n, src)) { await this.ev('block', {p: t}); return 0; }
     const ab = Math.min(t.shield, n); t.shield -= ab; t.hp -= n - ab; if (src && src !== t) { src.dealt += n; src.t.dealt = (src.t.dealt || 0) + n; }
     this.log(`${this.nm(t)}受到${src && src !== t ? this.nm(src) + '的 ' : ' '}${n} 点${o.nat ? {F: '火焰', T: '雷电'}[o.nat] : ''}伤害${ab ? `，护盾抵 ${ab} 点` : ''}（${Math.max(0, t.hp)}/${t.max}）`, 'dmg');
-    await this.ev('dmg', {p: t, n, src, ab});
+    await this.ev('dmg', {p: t, n, src, ab, nat: o.nat});
     const link = o.nat && t.link; if (link) t.link = false;
     if (t.hp <= 0) await this.dying(t, src);
     if (this.over) return n;

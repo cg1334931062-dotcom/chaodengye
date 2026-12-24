@@ -1,0 +1,22 @@
+// 查音效：每条配方的响度、削波、起收是否干净、小喇叭能不能听见、彼此像不像；再跑几百局，查每个事件都有声音。
+// node test/sound.js；加目录参数会把每条存成 wav：node test/sound.js /tmp/wav
+const fs = require('fs'), CD = require('../js/engine.js'), {HEROES} = require('../js/heroes.js'), {V, SR, SIG, recipe, render, loud} = require('../js/sounds.js'), A = require('../js/audio.js'), dir = process.argv[2];
+const keys = [...Object.keys(V), ...Object.values(HEROES).flatMap(h => h.skills.map(s => `sk:${h.id}:${s.n}`))], bad = [], F = [90, 180, 300, 480, 750, 1150, 1750, 2650, 4000, 6000, 9000];
+// 特征：每段时间里各频带的能量
+function feat(b) { const out = []; const T = 14, w = SR * .7 / T | 0; for (const f of F) { const g = 2 * Math.PI * f / SR, r = Math.exp(-g * .35), c = 2 * r * Math.cos(g); let y1 = 0, y2 = 0; const e = new Array(T).fill(0); for (let i = 0; i < T * w; i++) { const y = (1 - r) * (b[i] || 0) + c * y1 - r * r * y2; y2 = y1; y1 = y; e[i / w | 0] += y * y; } out.push(...e); } const top = Math.max(...out); return out.map(x => Math.max(0, 1 + Math.log10(x / top + 1e-9) / 4)); }
+const wav = (n, b) => { const o = Buffer.alloc(44 + b.length * 2); o.write('RIFF', 0); o.writeUInt32LE(36 + b.length * 2, 4); o.write('WAVEfmt ', 8); o.writeUInt32LE(16, 16); o.writeUInt16LE(1, 20); o.writeUInt16LE(1, 22); o.writeUInt32LE(SR, 24); o.writeUInt32LE(SR * 2, 28); o.writeUInt16LE(2, 32); o.writeUInt16LE(16, 34); o.write('data', 36); o.writeUInt32LE(b.length * 2, 40); b.forEach((x, i) => o.writeInt16LE(Math.max(-1, Math.min(1, x)) * 32767, 44 + i * 2)); fs.writeFileSync(`${dir}/${n.replace(/:/g, '_')}.wav`, o); };
+const fe = {}; let ms = 0, slow = 0;
+for (const k of keys) { const v = recipe(k); for (let i = 1; i <= v.k; i++) { const t = performance.now(), b = render(k, i), d = performance.now() - t; ms += d; slow = Math.max(slow, d); let pk = 0, all = 0, hi = 0, x1 = 0, y1 = 0; for (const x of b) { pk = Math.max(pk, Math.abs(x)); all += x * x; y1 = .945 * (y1 + x - x1); x1 = x; hi += y1 * y1; }
+  if (!(pk < .95)) bad.push(`${k} 削波 ${pk}`); if (Math.abs(loud(b) - v.lv) > 1.5) bad.push(`${k} 响度 ${loud(b).toFixed(1)}，应为 ${v.lv}`); if (Math.abs(b[b.length - 1]) > .002 || Math.abs(b[0]) > .12) bad.push(`${k} 起收有咔哒声`); if (hi / all < .12) bad.push(`${k} 几乎全是低音，小喇叭听不见 ${(hi / all).toFixed(2)}`);
+  if (i === 1) { fe[k] = feat(b); if (dir) wav(k, b); } } }
+// 点按声本来就该轻而短，不比
+let near = []; for (let i = 0; i < keys.length; i++) for (let j = 0; j < i; j++) { if ([i, j].some(x => V[keys[x]].g === '点按' || keys[x] === 'turn')) continue; const a = fe[keys[i]], b = fe[keys[j]]; near.push([Math.sqrt(a.reduce((s, x, n) => s + (x - b[n]) ** 2, 0) / a.length), keys[i], keys[j]]); } near.sort((a, b) => a[0] - b[0]);
+if (near[0][0] < .03) bad.push('这几对太像：' + near.filter(x => x[0] < .03).map(x => x.slice(1).join(' / ')).join('，'));
+(async () => {
+  const seen = {}, none = new Set(['over', 'start', 'phase', 'idle']); let ev = 0, n = 0;
+  for (let i = 0; i < 300; i++) { const N = i % 2 ? 5 : 8, roles = CD.SETUPS[N].slice().sort(() => Math.random() - .5), ids = Object.keys(HEROES).sort(() => Math.random() - .5).slice(0, N); let g; const io = {ask: (p, r) => r.ai ? r.ai() : r.none ?? null, ev: e => { ev++; const l = A.score(e, g.ps[0]); if (!l.length && !none.has(e.t)) bad.push('没有声音的事件 ' + e.t); for (const [k, v] of l) { n++; if (!recipe(k)) bad.push('没有配方 ' + k); if (!(v > 0 && v < 1.6)) bad.push('音量不对 ' + k); seen[k] = (seen[k] || 0) + 1; } }, log() {}}; g = new CD.Game({roles, heroes: ids, human: 0, io}); await g.run(); }
+  const more = Object.keys(seen).filter(k => !keys.includes(k)).map(k => k.split(':')[2]); if (more.length) console.log('不在角色牌上的技能名：' + [...new Set(more)].join('、')); const idle = keys.filter(k => !seen[k] && V[k].g !== '点按' && !['ask', 'askhit', 'win', 'fail', 'even'].includes(k) && !(k.startsWith('sk:') && !seen[k]));
+  if (idle.length) bad.push('300 局里从没响过：' + idle.join('、')); const mute = keys.filter(k => k.startsWith('sk:') && !seen[k]); for (const id of Object.keys(HEROES)) if (!SIG[id]) console.log('提醒：' + id + ' 还没有招牌声，先用职业音色');
+  console.log(`${keys.length} 种声音，合成共 ${ms | 0} 毫秒，最慢一条 ${slow.toFixed(1)} 毫秒；最像的三对 ${near.slice(0, 3).map(x => `${x[1]}/${x[2]} ${x[0].toFixed(3)}`).join('，')}`); console.log(`300 局 ${ev} 个事件，放了 ${n} 次声音，用到 ${Object.keys(seen).length} 种`); if (mute.length) console.log('没单独出声的技能（平时不弹发动提示）：' + mute.map(k => k.split(':')[2]).join('、'));
+  console.log(bad.length ? '有问题：\n' + [...new Set(bad)].join('\n') : '通过'); process.exit(bad.length ? 1 : 0);
+})();
