@@ -6,7 +6,7 @@ class Fake {
   constructor(R, name, o) { Object.assign(this, {R, name, o, G: null, conn: null, asks: 0}); }
   plug() { const c = this.conn = {send: s => { if (this.conn === c) this.get(JSON.parse(JSON.stringify(s))); }}; return c; }
   get(d) {
-    const {R} = this; if (d.k === 'in') this.token = d.token; if (d.k === 'kick') this.kicked = d.why; if (d.k === 'draft' && !d.mine && d.opts) setImmediate(() => R.pick(this.man, this.o.lazy ? 'x' : rnd(d.opts)));
+    const {R} = this; if (d.k === 'in') this.token = d.token; if (d.k === 'kick') this.kicked = d.why; if (d.k === 'draft' && !d.isLord && d.lord && CD.HEROES[d.lord]?.skills.some(s => s.tag === '隐匿技')) bad.push('选角色时泄露了隐匿的掌灯人'); if (d.k === 'draft' && !d.mine && d.opts) setImmediate(() => R.pick(this.man, this.o.lazy ? 'x' : rnd(d.opts)));
     if (d.k === 'play') { this.seat = d.seat; this.G = CD.board(d.heroes); CD.patch(this.G, d.v); this.check(d); } if (d.k === 'ev') { CD.patch(this.G, d.v); if (d.e) CD.unpack(d.e, this.G); this.check(d); if (d.e?.t === 'over') this.over = this.G.over; }
     if (d.k === 'book') { if (!this.R.G?.over) bad.push('没打完就发了决策依据'); this.book = d.l.some(l => l.cls === 'why') || !this.R.G?.logs.some(l => l.cls === 'why'); /* 全是真人的局没有电脑的决定 */ } else if ([...(d.l || []), ...(d.logs || [])].some(l => l.cls === 'why')) bad.push('消息里夹带了决策依据');
     if (d.e?.t === 'over' && !this.book) bad.push('打完没收到决策依据');
@@ -17,7 +17,7 @@ class Fake {
     const T = this.R.G; if (!T) return; const mine = T.ps[this.seat], hid = new Set([...T.deck, ...T.ps.filter(p => p !== mine).flatMap(p => p.hand)].map(c => c.id)), v = d.v.ps || {}, seen = [];
     for (const i in v) { const p = T.ps[i], x = v[i]; if (p !== mine && Array.isArray(x.hand)) bad.push('发出了别人的手牌'); if (p !== mine && !p.shown && !T.over && x.role) bad.push('发出了没公开的身份'); seen.push(...ids(x)); }
     if (d.e && !['take', 'gift', 'bane', 'show', 'contest', 'discard'].includes(d.e.t)) seen.push(...ids(d.e)); const leak = seen.filter(c => hid.has(c)); if (leak.length) bad.push(`泄露了牌 ${JSON.stringify(leak)}：${JSON.stringify(d).slice(0, 300)}`);
-    const L = this.G.ps[this.seat]; if (L.hand.map(c => c.id).join() !== mine.hand.map(c => c.id).join()) bad.push('自己的手牌对不上'); for (const p of T.ps) { const q = this.G.ps[p.i]; if (q.hp !== p.hp || q.hand.length !== p.hand.length) bad.push('场面对不上'); }
+    const L = this.G.ps[this.seat]; if (L.hand.map(c => c.id).join() !== mine.hand.map(c => c.id).join()) bad.push('自己的手牌对不上'); for (const p of T.ps) { const q = this.G.ps[p.i]; const dark = p.veil && p !== mine && !T.over; if (!dark && (q.hp !== p.hp || q.h.id !== p.h.id) || q.hand.length !== p.hand.length) bad.push('场面对不上'); if (dark) { const s = JSON.stringify(d); if (s.includes(p.veil.id) || s.includes(p.veil.n) || q.veil !== CD.VEIL || q.hp !== 1) bad.push('泄露了隐匿角色的真身'); } else if (p === mine && p.veil && q.veil !== p.veil) bad.push('自己看不到自己的真身'); }
     if (!T.over && mine.alive) for (const p of T.ps) if (p.alive && this.G.dist(L, this.G.ps[p.i]) !== T.dist(mine, p)) bad.push(`距离对不上 ${mine.n}→${p.n}`);
   }
   choose(r) {
