@@ -97,7 +97,7 @@ const VAL = {soup: 9, poison: 6.5, salve: 6.5, dig: 7, clear: 5.6, dodge: 5, sna
 const EQV = {box: 3.6, twin: 2.5, blade: 2.8, frost: 2.6, maul: 2.5, sabre: 3, spear: 2.8, axe: 3.3, trident: 2.8, fan: 3.2, bow: 3.2, mirror: 4, wood: 3.8, cape: 2.4, robe: 3, bell: 3.4, boots: 2.6};
 const DELAY = /^(fog|famine|storm)$/;
 /* 并蒂枪给的主动技 */
-const SPEAR = {id: 'spear', n: '并蒂枪', tag: '装备', d: CD.KINDS.spear.d, act: {can: (G, p) => p.hand.length >= 2 && (p.t.hits || 0) < G.hitLimit(p), cards: {min: 2, max: 2, f: () => true}, targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && (p.t.far || G.inR(p, t))},
+const SPEAR = {id: 'spear', n: '并蒂枪', tag: '装备', d: CD.KINDS.spear.d, act: {why: (G, p) => p.hand.length < 2 ? '要有两张手牌' : G.whyHit(p), can: (G, p) => p.hand.length >= 2 && (p.t.hits || 0) < G.hitLimit(p), cards: {min: 2, max: 2, f: () => true}, targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && (p.t.far || G.inR(p, t))},
   async run(G, p, cs, ts) { p.t.hits = (p.t.hits || 0) + 1; await G.skill(p, '并蒂枪', cs.map(c => G.cn(c)).join('、') + '当【突袭】', ts); await G.takeAll(p, cs); const was = p.t.last, x = cs.every(red) ? '红' : cs.some(red) ? '无' : '黑'; p.t.last = x; await G.attack(p, ts, {cards: cs}); G.disc.push(...cs); if (p.alive) await G.each(p, 'used', cs[0], 'hit', was, x); },
   ai(G, p) { if (p.hand.some(c => G.kind(p, c) === 'hit')) return null; const l = G.cheap(p, p.hand).filter(c => G.val(p, c) < 4.5).slice(0, 2), t = G.foes(p, G.others(p).filter(t => G.can(p, t) && G.inR(p, t) && G.soft(p, t)))[0]; return t && l.length === 2 && {score: 47, cards: l, targets: [t]}; }}};
 /* 明察：八人局的掌灯人开局用一次，用过就从技能里拿掉 */
@@ -326,6 +326,20 @@ class Game {
     if (k === 'edge') return !p.t.edge; if (k === 'hit' && (p.t.hits || 0) >= this.hitLimit(p)) return false;
     return this.spec(p, c, k).list.length > 0;
   }
+  /* 牌和技能现在为什么不能用，给界面看的一句话 */
+  whyHit(p) { const n = this.hitLimit(p); return n > 1 ? `本回合的 ${n} 次【突袭】都用完了` : '本回合已经用过【突袭】'; }
+  why(p, c) {
+    const k = this.kind(p, c), K = CD.KINDS[k];
+    if (K.type === 'e') return `你的${CD.SLOTS[K.slot]}栏已经废除`;
+    if (k === 'soup') return '你的体力是满的'; if (k === 'edge') return '本回合已经用过【姜酒】';
+    if (k === 'dodge') return '不能主动使用，被【突袭】或【涨潮】攻击时才能打出'; if (k === 'clear') return '不能主动使用，有锦囊牌要生效时才会问你';
+    if (k === 'poison' && !c.gift) return '不能主动使用，只有带“赠”字的能交给别人';
+    if (k === 'hit' && (p.t.hits || 0) >= this.hitLimit(p)) return this.whyHit(p);
+    if (k === 'storm') return '你的判定区里已经有【滚雷】';
+    const all = this.others(p), o = all.filter(t => this.can(p, t)); if (all.length && !o.length) return '本回合不能对其他人用牌';
+    return (o.length < all.length ? '你能选的人里，' : '') + ({hit: '没有人在你的攻击范围内', snatch: '距离 1 以内没有人有牌可拿', toss: '没有人有牌可弃', blaze: '没有人有手牌', borrow: o.some(t => t.eq.w) ? '装备了武器的人都打不到别人' : '没有人装备武器', fog: '每个人的判定区里都有【困雾】', famine: o.some(t => this.dist(p, t) <= 1) ? '距离 1 以内的人都有【断炊】了' : '距离 1 以内没有人', lantern: '没有人受伤', salve: '没有人受伤'}[k] || '没有可以选的目标');
+  }
+  whySkill(p, s) { return !s.act ? '条件满足时会自动发动，或者来问你' : s.act.why ? s.act.why(this, p) : '现在还不满足发动条件'; }
   async use(p, c, ts, o = {}) {
     const k = o.as || this.kind(p, c), K = CD.KINDS[k]; if (k === 'poison') return this.gift(p, ts[0], c); await this.take(p, c); c.held = false;
     if (k === 'cable' && !ts.length) { this.disc.push(c); this.log(`${this.nm(p)}重铸${this.cn(c)}`); await this.draw(p, 1); return; }

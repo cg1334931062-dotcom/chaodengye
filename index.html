@@ -7,8 +7,8 @@
 <meta name="description" content="原创单人身份卡牌游戏：你和电脑对手在一夜之间争夺一盏长灯。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 8q24 0 24 22T32 54 8 30 32 8z' fill='%23e2572f'/%3E%3Cpath d='M23 4h18v7H23zM23 51h18v7H23z' fill='%23e3b34d'/%3E%3Ccircle cx='32' cy='30' r='9' fill='%23ffe59a'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="art/bg.webp?v=34d97d" fetchpriority="high"><link rel="preload" as="font" type="font/woff2" href="font/deng.woff2?v=5cce275c" crossorigin>
-<link rel="stylesheet" href="style.css?v=db5022d7">
+<link rel="preload" as="image" href="art/bg.webp?v=34d97d" fetchpriority="high"><link rel="preload" as="font" type="font/woff2" href="font/deng.woff2?v=21fde8e4" crossorigin>
+<link rel="stylesheet" href="style.css?v=b1ed1f78">
 <link id="voices" rel="alternate" type="text/javascript" href="js/sounds.js?v=e639575e">
 <link id="lore" rel="alternate" type="text/javascript" href="js/world.js?v=3e1e5a6f">
 </head>
@@ -40,13 +40,14 @@
 
 <main id="game" class="screen" hidden>
   <header class="bar"><button id="btnQuit">离开</button><div id="clock"></div><div id="phase" hidden><div id="who"></div><div id="steps"><span data-ph="start">开始</span><span data-ph="judge">判定</span><span data-ph="draw">摸牌</span><span data-ph="play">出牌</span><span data-ph="drop">弃牌</span><span data-ph="finish">结束</span></div></div>
-    <button id="btnSpeed"></button><button id="btnSound"></button><button id="btnAuto">托管</button><button id="btnLog">记录</button><button id="btnHelp">玩法</button></header>
+    <button id="btnSpeed"></button><button id="btnSound"></button><button id="btnAuto">托管</button><button id="btnLog">记录</button><button id="btnHelp">玩法</button><button id="btnMore">更多</button></header>
   <svg id="lines" aria-hidden="true"></svg><div id="cursor" hidden><b></b></div><div id="banner" aria-live="polite" hidden></div>
   <section id="arena"><div id="seats"></div><div id="stage"><div id="played"></div><div id="feed" aria-live="polite"></div></div></section>
   <section id="mine"><div id="me"></div>
-    <div id="ctl"><div id="prompt"><p id="ask"></p><div id="btns"></div></div><div id="skills"></div><div id="hand"></div></div></section>
+    <div id="ctl"><div id="prompt"><p id="ask"></p><div id="btns"></div></div><div id="skills"></div><div id="handw"><div id="hand"></div><button id="hl" hidden></button><button id="hr" hidden></button></div></div></section>
 </main>
+<div id="upright" role="alert"><svg width="112" height="112" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a1.5 1.5 0 0 1 1.5 1.5v14A1.5 1.5 0 0 1 16 22H8a1.5 1.5 0 0 1-1.5-1.5v-14A1.5 1.5 0 0 1 8 5zM10.5 19.5h3M2.5 9A9.5 9.5 0 0 1 9 1.8M9 1.8L6.4 1.4M9 1.8L7.7 4"/></svg><p>请把手机竖过来玩</p></div>
 <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><div id="sheet"></div></div></div>
-<script src="js/engine.js?v=b533108a"></script><script src="js/heroes.js?v=623f0701"></script><script src="js/assets.js?v=978c2929"></script><script src="js/art.js?v=273f2f5e"></script><script src="js/audio.js?v=7fd3bb6e"></script><script src="js/ui.js?v=4804aaea"></script>
+<script src="js/engine.js?v=e1c8255b"></script><script src="js/heroes.js?v=f4177fbc"></script><script src="js/assets.js?v=978c2929"></script><script src="js/art.js?v=273f2f5e"></script><script src="js/audio.js?v=7fd3bb6e"></script><script src="js/ui.js?v=49de6b56"></script>
 </body>
 </html>
