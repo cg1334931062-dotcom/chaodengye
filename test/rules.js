@@ -1,5 +1,5 @@
 // 摆好局面，逐条核对规则和技能
-require('../js/engine.js'); require('../js/heroes.js'); require('../js/world.js'); const CD = globalThis.CD, assert = require('assert');
+require('../js/engine.js'); require('../js/heroes.js'); require('../js/think.js'); require('../js/world.js'); const CD = globalThis.CD, assert = require('assert');
 let id = 1000; const C = (k, s = 2, h = 7, nat) => ({id: id++, k, s, h, ...(nat ? {nat} : {})});
 const T = []; const test = (n, f) => T.push([n, f]);
 // ans：按标题关键字给出回答；没匹配到就用电脑的判断
@@ -102,4 +102,14 @@ test('翟升「藏形」：火多一个目标，水造成伤害后每张只回 1
 test('翟升「掌火」：两枚火，自己回合结束时让本回合伤过的人失去 1 点体力', async () => { let l; const G = mk(['zhaisheng', ...H.slice(1, 4)], [['掌火', (p, r) => { l = r.list; return [l[0]]; }]]), [a, b, c] = G.ps, s = a.sk.find(s => s.id === 'ember'); a.v.shape = ['fire', 'fire']; b.shield = 1; await G.damage(b, 1, a); assert.equal(b.hp, 3); await s.turnEnd(G, a, c); assert.equal(b.hp, 3); await s.turnEnd(G, a, a); assert.deepEqual(l, [b]); assert.equal(b.hp, 2); a.v.shape = ['fire', 'water']; await s.turnEnd(G, a, a); assert.equal(b.hp, 2); a.v.shape = ['fire', 'fire']; a.t = {}; l = null; await s.turnEnd(G, a, a); assert.equal(l, null); });
 test('翟升「司雨」：两枚水，每次使用突袭摸一张，回合外也算；打出不算', async () => { const G = mk(['zhaisheng', ...H.slice(1, 4)], [['司雨', true], ['突袭】', one]]), [a, b] = G.ps; a.v.shape = ['water', 'water']; await G.use(a, C('hit'), [b]); assert.equal(a.hand.length, 1); G.cur = b; await G.use(a, C('hit'), [b]); assert.equal(a.hand.length, 2); a.hand = [C('hit')]; assert(await G.needHit(a, '打出【突袭】？')); assert.equal(a.hand.length, 0); a.v.shape = ['fire', 'water']; await G.use(a, C('hit'), [b]); assert.equal(a.hand.length, 0); });
 test('翟升「驾风」：两枚风，去别人那里近 1，别人过来远 1', () => { const G = mk(['zhaisheng', ...H.slice(1, 6)]), [a, , c, d] = G.ps; assert.deepEqual([G.dist(a, d), G.dist(d, a)], [3, 3]); a.v.shape = ['wind', 'wind']; assert.deepEqual([G.dist(a, d), G.dist(d, a), G.dist(a, G.ps[1]), G.dist(c, a)], [2, 4, 1, 3]); });
+/* 困难档：打到第 3 轮停下，拿真实对局的中途局面来试 */
+const midway = async seed => { const roles = ['keeper', 'guard', 'snuff', 'snuff', 'loner', 'guard', 'snuff', 'snuff'], G = new CD.Game({roles, heroes: Array.from({length: 8}, (_, i) => CD.HERO_IDS[(seed * 5 + i * 3) % CD.HERO_IDS.length]), seed, human: -1}); let stop; const at = new Promise(r => { stop = r; }), old = G.aiPlay; G.aiPlay = function (p) { if (this.round >= 3 && !this.over) { stop(p); return new Promise(() => {}); } return old.call(this, p); }; const p = await Promise.race([at, G.run().then(() => null)]); delete G.aiPlay; return [G, p]; };
+const face = G => JSON.stringify(G.ps.map(p => [p.hp, p.shield, p.role, p.hand.map(c => c.id), G.eqs(p).map(c => c.id), p.judge.map(j => j.c.id), G.piles(p).map(c => c.id), p.sk.map(s => s.id)])) + G.deck.map(c => c.id) + '|' + G.disc.map(c => c.id) + G.sus;
+test('困难档不偷看：换掉别人的手牌、牌堆和没公开的身份，选出来的行动不变；试打也不改动真的对局', async () => { let n = 0;
+  for (let s = 1; s <= 12; s++) { const [G, p] = await midway(s); if (!p) continue; n++; const o = {...CD.THINK, ms: 1e9}, say = a => a.end ? 'end' : [a.skill, a.card?.id, a.cards?.map(c => c.id), a.targets?.map(t => t.i)].join('|'), R = G.R; let k = 0; const fix = () => { k = 0; G.R = () => (k = (k * 16807 + 11) % 2147483647) / 2147483647; };
+    const was = face(G); fix(); const a = say(await CD.think(G, p, o)); assert.equal(face(G), was); G.R = R;
+    const slot = []; for (const q of G.ps) if (q !== p) q.hand.forEach((_, i) => slot.push([q.hand, i])); G.deck.forEach((_, i) => slot.push([G.deck, i])); const cs = G.shuffle(slot.map(([l, i]) => l[i])); slot.forEach(([l, i], j) => { l[i] = cs[j]; });
+    const un = G.ps.filter(q => q !== p && q.alive && !q.shown), rs = G.shuffle(un.map(q => q.role)); un.forEach((q, i) => { q.role = rs[i]; }); fix(); assert.equal(say(await CD.think(G, p, o)), a, '第 ' + s + ' 个局面'); }
+  assert(n >= 8); });
+test('困难档：时间不够就用普通打法', async () => { const [G, p] = await midway(2); G.R = () => .5; const a = G.aiPlay(p), b = await CD.think(G, p, {...CD.THINK, ms: -1}); assert.equal(a.card || a.skill || a.end, b.card || b.skill || b.end); });
 (async () => { let bad = 0; for (const [n, f] of T) try { await f(); } catch (e) { bad++; console.log('✗', n, '\n ', e.stack.split('\n').slice(0, 6).join('\n  ')); } console.log(`规则测试：${T.length - bad}/${T.length} 通过`); process.exit(bad ? 1 : 0); })();

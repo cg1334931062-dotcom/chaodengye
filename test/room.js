@@ -1,5 +1,5 @@
 // 联机房间测试：几名假玩家随机点选打完整局，查卡死、泄露（别人的手牌、身份、牌堆有没有发出去；开市、赠毒菇、从弃牌堆捡回这类当众亮过的不算）、断线回来、超时和乱发消息。用法 node test/room.js 局数
-const {Room, CD} = require('../server/room.js'), N = +process.argv[2] || 20, bad = [], sum = {}; const rnd = a => a[Math.random() * a.length | 0], some = (l, n) => l.slice().sort(() => Math.random() - .5).slice(0, n);
+const {Room, CD} = require('../server/room.js'); CD.THINK.ms = 15; const N = +process.argv[2] || 20, bad = [], sum = {}; const rnd = a => a[Math.random() * a.length | 0], some = (l, n) => l.slice().sort(() => Math.random() - .5).slice(0, n);
 const ids = (o, l = []) => { if (o && typeof o === 'object') { if (o.$c !== undefined) l.push(o.$c); for (const k in o) ids(o[k], l); } return l; };
 /* 一名假玩家：和浏览器一样还原对局，再从能选的里面随机选；偶尔乱答、装死、断线 */
 class Fake {
@@ -36,7 +36,7 @@ class Fake {
 (async () => {
   const quiet = console.error; console.error = (...a) => { bad.push(a.map(x => x.stack || x).join(' ')); quiet(...a); };
   const one = async g => {
-    const size = g % 3 ? 8 : 5, n = g % size + 1, R = new Room('T' + g, {size, rate: .002}), F = Array.from({length: n}, (_, i) => new Fake(R, i === 1 ? '<b>坏人' : '玩家', {lazy: n > 1 && i === n - 1 && g % 4 === 0}));
+    const size = g % 3 ? 8 : 5, n = g % size + 1, R = new Room('T' + g, {size, hard: g % 2 === 1, rate: .002}), F = Array.from({length: n}, (_, i) => new Fake(R, i === 1 ? '<b>坏人' : '玩家', {lazy: n > 1 && i === n - 1 && g % 4 === 0}));
     for (const f of F) { const r = R.join(f.name, f.plug()); if (r.err) bad.push(r.err); f.man = r.man; } if (R.men.some(m => /[<>]/.test(m.name)) || new Set(R.men.map(m => m.name)).size !== n) bad.push('名字没清干净');
     if (R.join('多', {send() {}}).err === undefined !== n < size) bad.push('满员判断不对'); while (R.men.length > n) R.leave(R.men[n]);
     if (n > 1) { R.start(F[1].man); if (R.state !== 'lobby') bad.push('不是房主也能开始'); } R.start(F[0].man); if (g % 5 === 4 && n > 2) setTimeout(() => R.men.includes(F[1].man) && R.leave(F[1].man), 60);

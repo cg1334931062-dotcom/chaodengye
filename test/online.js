@@ -17,7 +17,7 @@ const PORT = 8000 + process.pid % 1000, N = +process.argv[2] || 3, dir = process
       await pg.addInitScript(() => { const s = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => s(f, (ms || 0) * .02, ...a); }); }
     const say = async (s, x) => { bad++; console.log('房间', i, s, x || '', errs.slice(0, 3)); };
     try {
-      await ps[0].goto(url); await ps[0].click('#btnNet'); await ps[0].fill('#nick', '甲'); if (i % 2) await ps[0].click('#mkN [data-v="5"]'); await ps[0].click('#fMake .go'); const code = await ps[0].textContent('.code b');
+      await ps[0].goto(url); await ps[0].click('#btnNet'); await ps[0].fill('#nick', '甲'); if (i % 2) await ps[0].click('#mkN [data-v="5"]'); if (i % 2 === 0) await ps[0].click('#mkH [data-v="1"]'); await ps[0].click('#fMake .go'); const code = await ps[0].textContent('.code b');
       for (const [k, pg] of ps.slice(1).entries()) { await pg.goto(url + '#' + code); await pg.fill('#nick', '乙丙丁戊'[k]); await pg.click('#fJoin .go'); await pg.waitForSelector('.men'); }
       let asked = 0; for (let round = 0; round < 2; round++) {
         await ps[0].click('#rmGo'); for (const pg of ps) await pg.evaluate(bot); const t = Date.now(); let drops = 0;

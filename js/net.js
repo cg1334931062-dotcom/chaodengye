@@ -10,8 +10,8 @@ CD.LIMIT = {play: 30, resp: 15, pick: 45};
 
 const SKILL = {scout: CD.SCOUT, joy: CD.JOY}; for (const h of Object.values(CD.HEROES)) for (const s of h.skills) SKILL[s.id] = s;
 const isCard = x => !!x && typeof x === 'object' && x.id !== undefined && x.h > 0 && !!CD.KINDS[x.k], isP = x => !!x && Array.isArray(x.hand) && Array.isArray(x.sk);
-/* 角色身上放着的牌，只有这几种是正面朝上的，其余一律当扣着的。加新技能时，正面朝上的要登记在这里 */
-const OPEN = new Set(['needle', 'joy', 'yin']);
+/* 角色身上放着的牌，只有登记在 js/think.js 的 OPEN 里的是正面朝上的，其余一律当扣着的 */
+const OPEN = CD.OPEN;
 /* 牌写成 {$c: 编号}，扣着的写成 {$h: 1}，角色写成 {$p: 座位} */
 function pack(x, open = true) {
   if (x === null || typeof x === 'number' || typeof x === 'string' || typeof x === 'boolean') return x;

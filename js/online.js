@@ -67,20 +67,20 @@ function outside() {
   const nick = store.get('nick', ''), code = form?.code || ''; form = null; $('lobT').textContent = '和朋友联机';
   $('lob').innerHTML = `<label class="nick"><span>你的名字</span><input id="nick" maxlength="8" value="${esc(nick)}" placeholder="最多 8 个字" autocomplete="nickname"></label>
     <div class="join"><form id="fJoin"><h3>加入房间</h3><p>输入朋友发来的六位号码</p><input id="code" inputmode="numeric" maxlength="6" value="${esc(code)}" placeholder="房间号" aria-label="房间号" autocomplete="off"><button class="go">加入</button></form>
-    <form id="fMake"><h3>创建房间</h3><p>一个人也能开，空位由电脑补齐</p><div class="seg" id="mkN"><button type="button" data-v="8" class="on">八人局</button><button type="button" data-v="5">五人局</button></div><button class="go">创建</button></form></div><p id="lobErr" role="alert"></p>`;
-  let n = 8; for (const b of $('mkN').children) b.onclick = () => { n = +b.dataset.v; for (const x of $('mkN').children) x.className = x === b ? 'on' : ''; };
+    <form id="fMake"><h3>创建房间</h3><p>一个人也能开，空位由电脑补齐</p><div class="seg" id="mkN"><button type="button" data-v="8" class="on">八人局</button><button type="button" data-v="5">五人局</button></div><div class="seg" id="mkH"><button type="button" data-v="" class="on">普通电脑</button><button type="button" data-v="1">困难电脑</button></div><button class="go">创建</button></form></div><p id="lobErr" role="alert"></p>`;
+  let n = 8, hard = false; for (const [id, f] of [['mkN', v => { n = +v; }], ['mkH', v => { hard = !!v; }]]) for (const b of $(id).children) b.onclick = () => { f(b.dataset.v); for (const x of $(id).children) x.className = x === b ? 'on' : ''; };
   const go = o => { U.SND.init(); const name = $('nick').value.trim(); store.set('nick', name); $('lobErr').textContent = ''; busy(true); connect({...o, name}); };
-  $('fJoin').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { fail('房间号是六位数字'); return; } go({k: 'join', code: c}); }; $('fMake').onsubmit = e => { e.preventDefault(); go({k: 'create', size: n}); };
+  $('fJoin').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 6) { fail('房间号是六位数字'); return; } go({k: 'join', code: c}); }; $('fMake').onsubmit = e => { e.preventDefault(); go({k: 'create', size: n, hard}); };
   $(nick ? 'code' : 'nick').focus({preventScroll: true});
 }
 function inside() {
-  const {code, size, men, me, state} = room, host = men[me]?.host, link = `${location.origin}${location.pathname}#${code}`, n = size - men.length; $('lobT').textContent = size === 8 ? '八人局' : '五人局';
+  const {code, size, hard, men, me, state} = room, host = men[me]?.host, link = `${location.origin}${location.pathname}#${code}`, n = size - men.length; $('lobT').textContent = (size === 8 ? '八人局' : '五人局') + (hard ? '，困难电脑' : '');
   $('lob').innerHTML = `<div class="rm"><div class="code"><span>房间号</span><b>${code}</b><button id="cp" class="alt">复制邀请链接</button></div>
     <ul class="men">${Array.from({length: size}, (_, i) => { const m = men[i]; return m ? `<li class="${i === me ? 'me' : ''}${m.on ? '' : ' off'}">${ic('ppl')}<b>${esc(m.name)}</b><em>${i === me ? '你' : ''}${m.host ? (i === me ? '，房主' : '房主') : ''}${m.on ? '' : '掉线了'}</em></li>` : `<li class="bot">${ic('dice')}<b>空位</b><em>电脑补上</em></li>`; }).join('')}</ul>
-    ${host ? `<div class="seg" id="rmN">${[8, 5].map(v => `<button data-v="${v}" class="${v === size ? 'on' : ''}" ${v < men.length ? 'disabled' : ''}>${v === 8 ? '八人局' : '五人局'}</button>`).join('')}</div>` : ''}
+    ${host ? `<div class="seg" id="rmN">${[8, 5].map(v => `<button data-v="${v}" class="${v === size ? 'on' : ''}" ${v < men.length ? 'disabled' : ''}>${v === 8 ? '八人局' : '五人局'}</button>`).join('')}</div><div class="seg" id="rmH">${[false, true].map(v => `<button data-v="${v ? 1 : ''}" class="${v === hard ? 'on' : ''}">${v ? '困难电脑' : '普通电脑'}</button>`).join('')}</div>` : ''}
     ${state !== 'lobby' ? '<p class="tip">上一局还在收尾，马上就好。</p>' : host ? `<button class="go" id="rmGo">开始</button><p class="tip">${n ? `现在开始，${n} 个空位由电脑补上。` : '人齐了。'}身份和座位随机。</p>` : '<p class="tip">等房主开始。</p>'}</div>`;
   $('cp').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(`来玩《潮灯夜》，房间号 ${code}：${link}`); } catch { ok = false; } if (ok) { $('cp').textContent = '已复制'; } else prompt2(link); };
-  if (host) { for (const b of $('rmN').children) b.onclick = () => say({k: 'size', n: +b.dataset.v}); if ($('rmGo')) $('rmGo').onclick = () => say({k: 'start'}); }
+  if (host) { for (const b of $('rmN').children) b.onclick = () => say({k: 'size', n: +b.dataset.v}); for (const b of $('rmH').children) b.onclick = () => say({k: 'hard', on: !!b.dataset.v}); if ($('rmGo')) $('rmGo').onclick = () => say({k: 'start'}); }
 }
 const prompt2 = s => { $('cp').outerHTML = `<input class="lnk" readonly value="${esc(s)}" aria-label="邀请链接">`; document.querySelector('.lnk').select(); };
 $('btnLob').onclick = () => { if (room) API.leave(); else U.home(); };

@@ -2,7 +2,7 @@
 'use strict';
 const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
-const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true}); SND.set(opt.sound); for (const k of ['music', 'fx']) SND.level(k, opt[k] ?? .7); const rec = store.get('rec', {});
+const opt = store.get('opt', {n: 8, hard: '', role: '', speed: 1, sound: true}); SND.set(opt.sound); for (const k of ['music', 'fx']) SND.level(k, opt[k] ?? .7); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]], rate = () => net ? (rush ? .15 : .92) : SPEED[opt.speed][1]; // 联机时大家同速，比服务器略快一点，才不会越落越远
 let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {}, net = null, rush = false; /* net：联机时由 online.js 挂上，单人时为空；rush：画面落后了，快进追上 */ const mute = new WeakSet(); /* 点过“这张锦囊不再问”的那几轮拨雾询问 */
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : c.gift ? '<em class="nat G">赠</em>' : '';
@@ -85,7 +85,7 @@ addEventListener('load', () => {
 const aim = r => { $('aim').innerHTML = r ? `<b>${ROLES[r].n}</b>${ROLES[r].goal}` : '<b>随机</b>开局发一个身份，只有掌灯人公开'; };
 function home() {
   show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').hidden = !n; $('rec').innerHTML = `${n} 局 <b>${w}</b> 胜`; $('btnRules').classList.toggle('new', !n); setBtns();
-  for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); };
+  for (const [id, k] of [['optN', 'n'], ['optH', 'hard'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); };
     if (k === 'role') { b.lastChild.textContent = v ? `${CD.SETUPS[opt.n].filter(x => x === v).length} 名` : '都可能'; b.onpointerenter = e => { if (e.pointerType === 'mouse') aim(v); }; b.onpointerleave = () => aim(opt.role); } }
   aim(opt.role);
 }
@@ -101,7 +101,7 @@ function draft() {
 }
 function pickPage(fresh) {
   const role = deal.roles[0], n = deal.opts[0].length, K = HEROES[deal.heroes[deal.lord]]; sel1 = deal.opts[0].includes(sel1) ? sel1 : deal.opts[0][0];
-  show('pick'); $('pick').className = 'screen few n' + n; $('pickT').textContent = `从${NUM[n]}名里选一名`; $('setup').textContent = opt.n === 8 ? '八人局' : '五人局'; ART.load(deal.opts[0].map(id => 'f-' + id));
+  show('pick'); $('pick').className = 'screen few n' + n; $('pickT').textContent = `从${NUM[n]}名里选一名`; $('setup').textContent = (opt.n === 8 ? '八人局' : '五人局') + (!deal.net && opt.hard ? '，困难' : ''); ART.load(deal.opts[0].map(id => 'f-' + id));
   $('lead').innerHTML = `<div data-ro="${role}">${mark(role)}<p>你是<b>${ROLES[role].n}</b></p></div>` + (K ? `<div data-h="${K.id}"><span class="fc" style="--f:${FAC[K.fac]}">${ART.face(K.id)}</span><p>掌灯人选了<b>${K.n}</b></p></div>` : `<div class="tx">${ic('eye')}<p>你先选，选完亮出，其他人再选</p></div>`);
   grid(); info(); if (fresh) reveal(role, n);
 }
@@ -276,7 +276,7 @@ const CELL = {7: ['2/4', '1/4', '1/3', '1/2', '1/1', '2/1', '2/2'], 4: ['1/4', '
 function start(heroId) {
   SND.init(); if (deal.net) { net.pick(heroId); return; }
   const d = deal, roles = d.roles; d.take(0, heroId); d.auto(); delete deals[d.key]; const heroes = d.heroes;
-  const g = new CD.Game({roles, heroes, human: 0, io: {}});
+  const g = new CD.Game({roles, heroes, human: 0, hard: !!opt.hard, io: {}});
   g.io = {ask: (p, r) => g === G ? ask(p, r) : (r.none ?? null), ev: e => g === G ? onEv(e) : null, log: (s, c) => { if (g !== G) return; feed.push([s, c]); if (feed.length > 5) feed.shift(); }};
   table(g, 0); g.run().catch(e => { console.error(e); if (g === G) modal(say('lose', '对局出错了', `<p>${String(e.message).replace(/[<&]/g, '')}</p>`, `<div class="row"><button class="ok" id="eh">回首页</button></div>`), '', null), $('eh').onclick = quit; });
 }
@@ -539,7 +539,7 @@ function render() {
   const pcs = now && now.pool ? $('played').querySelectorAll('.pc') : []; pcs.forEach((el, i) => { const c = now.pool[i].c, can = !!(req && req.pool && s.cards.includes(c)); el.classList.toggle('can', can); el.classList.toggle('sel', can && sel.cards.includes(c)); el.firstChild.onclick = can ? () => clickCard(c) : null; });
   // 提示与按钮
   const bt = $('btns'); bt.innerHTML = ''; bt.className = req && req.t === 'option' && req.opts.length === 6 ? 'six' : ''; const add = (t, f, c = '', d = false) => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.disabled = d; b.onclick = f; bt.append(b); };
-  if (!me.alive && !G.over) { $('ask').innerHTML = `你出局了，身份是${mark(me.role)}${ROLES[me.role].n}。`; if (!skipAll && !net) add('快进到结局', () => { skipAll = true; render(); }, 'ok'); }
+  if (!me.alive && !G.over) { $('ask').innerHTML = `你出局了，身份是${mark(me.role)}${ROLES[me.role].n}。`; if (!skipAll && !net) add('快进到结局', () => { skipAll = true; G.hard = false; render(); }, 'ok'); }
   else if (!req) $('ask').textContent = G.over ? '' : net && net.pend && G.ph !== 'play' ? '等待回应' : G.cur ? (G.cur === me ? '你的回合' : at < 0 ? `等待${G.cur.n}行动` : G.ph === 'start' || G.ph === 'finish' ? `${G.cur.n}的${PH[at][2]}阶段` : `等待${G.cur.n}${PH[at][1]}`) : '';
   else { $('ask').innerHTML = `${pict(s.title)}${s.sub ? `<small>${s.sub}</small>` : ''}`; if (!req.tray) {
     if (play) { if (sel.skill || sel.cards.length) { add('取消', cancel); add('确定', confirm, 'ok', !s.ok); } else add(endArm ? '再点一次结束' : '结束回合', () => { if (s.cards.length && !endArm) { sel = {cards: [], targets: [], skill: null}; arm(); return; } endArm = false; SND.play('end'); answer({end: true}); }, endArm ? 'arm' : s.cards.length || sel.peek ? '' : 'ok'); }
