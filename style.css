@@ -1,7 +1,7 @@
-@font-face{font-family:Deng;src:url(font/deng.woff2?v=54aaac1d) format("woff2");font-display:swap}
-@font-face{font-family:Shi;src:url(font/shi.woff2?v=db71e298) format("woff2");font-display:swap}
+@font-face{font-family:Deng;src:url(font/deng.woff2?v=8ce9215a) format("woff2");font-display:swap}
+@font-face{font-family:Shi;src:url(font/shi.woff2?v=2dfed980) format("woff2");font-display:swap}
 @font-face{font-family:Bi;src:url(font/bi.woff2?v=a54e7f11) format("woff2");font-display:swap}
-@font-face{font-family:Hua;src:url(font/deng.woff2?v=54aaac1d) format("woff2");font-display:swap;unicode-range:U+2660-2667}
+@font-face{font-family:Hua;src:url(font/deng.woff2?v=8ce9215a) format("woff2");font-display:swap;unicode-range:U+2660-2667}
 :root{color-scheme:dark;--ink:#14262b;--paper:#f3e6cc;--red:#d64f2c;--gold:#e6b653;--sea:#1d4650;--deep:#10272d;--line:#3a636b;--txt:#f1ead9;--dim:#b4c4c0;--d:0;--board:#0b1d22;--harm:#ff6a42;--help:#86dca4;--soft:#e3d2ae;
   --dn:"Deng","Shi","Kaiti SC","STKaiti","KaiTi",serif;--bi:"Bi","Deng","KaiTi",serif;--ui:"Hua","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
