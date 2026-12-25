@@ -489,7 +489,7 @@ class Game {
   async playDone(p) { if (p.alive && !this.over) await this.each(p, 'playEnd'); if (p.alive && !this.over) await this.all('seePlayEnd', p); }
   skillOk(p, s) { return !!s.act && (!s.act.can || !!s.act.can(this, p)); }
   async turn(p) {
-    this.cur = p; this.turnNo++; this.phase(p.stun ? '' : 'start'); for (const q of this.ps) q.t = {}; this.log(`—— ${p.n}的回合 ——`, 'turn', {p: p.i, hp: this.ps.map(q => q.alive ? q.hp : 0)}); await this.ev('turn', {p});
+    this.cur = p; this.turnNo++; this.phase(p.stun ? '' : 'start'); for (const q of this.ps) q.t = {}; this.log(`—— ${p.n}的回合 ——`, 'turn', {p: p.i, hp: this.ps.map(q => !q.alive ? 0 : q.veil ? 99 : q.hp) /* 隐匿的体力不公开，写 99，走势图按满体力画 */}); await this.ev('turn', {p});
     if (p.stun) { await this.turnOver(p, '翻回正面，跳过这个回合'); return; }
     await this.debut(p);
     // 回合开始阶段：先是“回合开始时”的技能（早于其他人的、自己的、大家的），再是“准备阶段”的技能
