@@ -2,13 +2,13 @@
 
 国风身份局卡牌游戏，打开网页就能玩。每局发一个身份，只有掌灯人公开，其他人是敌是友，要看他们帮谁、打谁。
 
-**[▶ 和朋友联机](https://cdy.147.139.160.210.sslip.io)** · **[▶ 单人试玩](https://cg1334931062-dotcom.github.io/chaodengye/)** · [提一个角色设计](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=hero.yml) · [报告问题](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=bug.yml) · [共创指南](CONTRIBUTING.md)
+**[▶ 在线试玩（单人）](https://cg1334931062-dotcom.github.io/chaodengye/)** · [提一个角色设计](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=hero.yml) · [报告问题](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=bug.yml) · [共创指南](CONTRIBUTING.md)
 
 ![首页](docs/img/home.webp)
 
 ## 现在有什么
 
-- 多人联机：1～8 名真人同局，空位由电脑补齐
+- 多人联机已经做好：1～8 名真人同局，空位由电脑补齐
 - 单人玩：其他座位都由电脑扮演
 - 八人局和五人局，电脑和手机浏览器都能玩
 - 28 名原创角色，每名都有自己的技能、立绘和来历
@@ -21,13 +21,15 @@
 
 ## 和朋友联机
 
-1. 打开[联机版](https://cdy.147.139.160.210.sslip.io)，点“和朋友联机”，写上名字，创建房间。
+联机版跑在单独的服务器上，这里不提供入口，上面的试玩网页只有单人。玩法是这样：
+
+1. 在联机版首页点“和朋友联机”，写上名字，创建房间。
 2. 把六位房间号或邀请链接发给朋友。
 3. 房主点“开始”，没坐满的位置由电脑补上。
 
 ![等人的房间](docs/img/room.webp)
 
-出牌限时 30 秒，响应 15 秒，选角色 45 秒。掉线 10 秒后由电脑接手，刷新或重连就能接回来。GitHub 上的单人试玩版没有联机入口。想架设自己的服务器，看[联机服务说明](https://github.com/cg1334931062-dotcom/chaodengye/blob/online/server/README.md)。
+出牌限时 30 秒，响应 15 秒，选角色 45 秒。掉线 10 秒后由电脑接手，刷新或重连就能接回来。想架设自己的服务器，看[联机服务说明](https://github.com/cg1334931062-dotcom/chaodengye/blob/online/server/README.md)。
 
 ## 怎么算赢
 
