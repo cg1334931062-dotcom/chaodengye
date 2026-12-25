@@ -461,6 +461,7 @@ class Game {
       else { const sp = this.spec(p, a.card); if (p.hand.includes(a.card) && this.usable(p, a.card)) await this.use(p, a.card, sp.auto ? sp.list : a.targets); else break; }
       await this.ev('idle');
     }
+    if (p.alive && !this.over) await this.each(p, 'playEnd');
   }
   skillOk(p, s) { return !!s.act && (!s.act.can || !!s.act.can(this, p)); }
   async turn(p) {
