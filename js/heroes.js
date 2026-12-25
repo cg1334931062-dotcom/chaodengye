@@ -287,11 +287,11 @@ add('ancheng', '安澄', '醒茶掌柜', '辅', '007', 4, '喝完这杯，再说
 /* 田格「落子」和「天元」（star 为真）共用：换着颜色用牌后三选一 */
 const alternate = (G, p, c) => p.t.last && red(c) !== (p.t.last === '红') ? 30 : 0;
 async function place(G, p, was, now, star, c) {
-  if (G.cur !== p || !was || was === now) return; const nm = star ? '天元' : '落子', linked = () => G.order(p).filter(t => t.link && !(star && t === p)), free = () => any(G, p).filter(t => !t.link), o = [[1, star ? '摸一张牌' : '摸一张，弃一张']];
-  if (free().length) o.push([2, star ? '横置一人' : '横置一人，其摸一张']); if (linked().length) o.push([3, `${linked().map(t => t.n).join('、')}各受 1 点伤害，${star ? '然后重置' : '你翻面'}`]);
-  const k = await G.choose(p, `「${nm}」：换了颜色，选择一项`, o, () => {
+  if (G.cur !== p || !was || was === now) return; const nm = star ? '天元' : '落子', linked = () => G.order(p).filter(t => t.link && !(star && t === p)), free = () => any(G, p).filter(t => !t.link), face = star || !p.stun, o = [[1, star ? '摸一张牌' : '摸一张，弃一张']];
+  if (free().length) o.push([2, star ? '横置一人' : '横置一人，其摸一张']); if (face && linked().length) o.push([3, `${linked().map(t => t.n).join('、')}各受 1 点伤害，${star ? '然后重置' : '你翻面'}`]);
+  const k = await G.choose(p, `「${nm}」：换了颜色，选择一项${face || !linked().length ? '' : '（你已翻面，不能选造成伤害）'}`, o, () => {
     const net = linked().reduce((n, t) => n + (t === p ? -1.5 - (p.hp <= 1 ? 9 : 0) : G.att(p, t) >= .8 ? t.hp <= 1 ? 2 : 1 : G.att(p, t) <= -.8 ? t.hp <= 1 ? -4 : -1.2 : -.1), 0), f = G.foes(p, free()).length, more = p.hand.some(c => G.usable(p, c) && G.kind(p, c) !== 'poison' && red(c) !== (now === '红'));
-    if (star) return net >= 2 || (net >= 1 && !(f && more)) ? 3 : f && more ? 2 : 1; return net >= (p.stun ? 1 : 2) ? 3 : f && more && G.R() < .6 ? 2 : 1; }, true); if (!k) return;
+    if (star) return net >= 2 || (net >= 1 && !(f && more)) ? 3 : f && more ? 2 : 1; return face && net >= 2 ? 3 : f && more && G.R() < .6 ? 2 : 1; }, true); if (!k) return;
   if (k === 1) { await G.skill(p, nm, '摸一张牌'); await G.draw(p, 1); if (!star && p.alive && !G.over) await G.discard(p, await G.chooseCards(p, {title: '「落子」：弃置一张牌', list: G.cards(p), min: 1})); }
   if (k === 2) { const t = await G.chooseTarget(p, `「${nm}」：横置谁？`, free(), l => G.foes(p, l)[0] || l[0]); await G.skill(p, nm, `横置${t.n}`, [t]); t.link = true; G.harm(p, t, .5); await G.ev('mark', {p: t}); if (!star) await G.draw(t, 1); }
   if (k === 3) { const l = linked(); await G.skill(p, nm, '波及' + l.map(t => t.n).join('、'), l); for (const t of l) await G.damage(t, 1, p);
@@ -300,7 +300,7 @@ async function place(G, p, was, now, star, c) {
   p.v.stones = 0; p.v.fate = 'won'; p.t.wonBy = c; p.sk = p.sk.filter(s => s.id !== 'stone'); await G.skill(p, '无悔', '使命成功，失去〖落子〗，获得〖天元〗'); await G.draw(p, 3);
 }
 add('tiange', '田格', '画街人', '法', '008', 3, '你已经站在我的格子里了。', [
-  {id: 'stone', n: '落子', tag: '触发', d: '你的回合内，当你使用一张与本回合上一张你使用的牌颜色不同的牌后，你可以选择一项：\n①摸一张牌，然后弃置一张牌。\n②横置一名其他角色的角色牌，然后令其摸一张牌。\n③对所有角色牌横置的角色各造成1点伤害，然后将你的角色牌翻面。',
+  {id: 'stone', n: '落子', tag: '触发', d: '你的回合内，当你使用一张与本回合上一张你使用的牌颜色不同的牌后，你可以选择一项：\n①摸一张牌，然后弃置一张牌。\n②横置一名其他角色的角色牌，然后令其摸一张牌。\n③若你的角色牌正面朝上，对所有角色牌横置的角色各造成1点伤害，然后将你的角色牌翻面。',
     used: (G, p, c, k, was, now) => place(G, p, was, now, false, c), orderBonus: alternate, badge: p => p.v.fate ? null : ['落子', p.v.stones || 0]},
   {id: 'resolve', n: '无悔', tag: '使命技', d: '使命技，你每发动一次〖落子〗，获得1枚“落子”。\n成功：当你的“落子”数达到10时，你移去所有“落子”，摸三张牌，失去〖落子〗并获得〖天元〗。\n失败：当你进入濒死状态时，你移去所有“落子”，将体力回复至1点，然后摸两张牌。',
     async onDying(G, p) { if (p.v.fate) return; p.v.fate = 'lost'; p.v.stones = 0; p.hp = 1; await G.skill(p, '无悔', '使命失败，体力回复至 1 点'); await G.draw(p, 2); }, badge: p => p.v.fate ? ['使命', p.v.fate === 'won' ? '成功' : '失败'] : null},
@@ -365,7 +365,7 @@ add('guying', '谷应', '传话人', '辅', '038', 3, '他说……我再替他�
 for (const id of ['axu', 'ali', 'xiaying', 'shenxian', 'luoqi', 'baidu', 'fangyuan', 'songxiao', 'ruanxiang', 'guting']) H[id].sex = 'f';
 for (const id in H) H[id].sex = H[id].sex || 'm';
 CD.HEROES = H; CD.HERO_IDS = Object.keys(H).sort((a, b) => H[a].no - H[b].no);
-CD.FIT = {axu:{keeper:-4,guard:-2,snuff:-2,loner:-3},lugeng:{keeper:-2,guard:-1,snuff:0,loner:0},bixiang:{keeper:2,guard:0,snuff:1,loner:2},ancheng:{keeper:20,guard:17,snuff:13,loner:6},tiange:{keeper:-12,guard:-5,snuff:-5,loner:-3},shenxian:{keeper:-2,guard:2,snuff:0,loner:-3},ali:{keeper:2,guard:-5,snuff:-5,loner:-2},fangyuan:{keeper:-6,guard:-3,snuff:-2,loner:-3},jiugao:{keeper:-2,guard:3,snuff:4,loner:0},yanguan:{keeper:20,guard:15,snuff:15,loner:6},luoqi:{keeper:-9,guard:-2,snuff:-1,loner:-3},songxiao:{keeper:2,guard:2,snuff:2,loner:2},ruanxiang:{keeper:-17,guard:-9,snuff:-11,loner:-3},lupiao:{keeper:6,guard:2,snuff:0,loner:1},xiaying:{keeper:-2,guard:-1,snuff:1,loner:-1},daiduo:{keeper:3,guard:-2,snuff:-1,loner:0},jitong:{keeper:15,guard:0,snuff:3,loner:3},guying:{keeper:-3,guard:9,snuff:7,loner:1},wenbo:{keeper:-5,guard:-1,snuff:-2,loner:-1},guting:{keeper:1,guard:6,snuff:3,loner:2},keyuan:{keeper:-7,guard:-3,snuff:-5,loner:-1},feizhan:{keeper:-14,guard:-8,snuff:-9,loner:-3},baidu:{keeper:-15,guard:-3,snuff:-5,loner:-3},wutie:{keeper:5,guard:-7,snuff:-4,loner:0},shigong:{keeper:23,guard:4,snuff:3,loner:13},leidatong:{keeper:2,guard:-5,snuff:0,loner:-1},niudun:{keeper:-2,guard:-4,snuff:0,loner:-3}};
+CD.FIT = {axu:{keeper:-4,guard:-2,snuff:-2,loner:-3},lugeng:{keeper:-2,guard:-1,snuff:1,loner:0},bixiang:{keeper:2,guard:0,snuff:1,loner:2},ancheng:{keeper:20,guard:17,snuff:14,loner:6},tiange:{keeper:-14,guard:-6,snuff:-6,loner:-3},shenxian:{keeper:-2,guard:1,snuff:0,loner:-3},ali:{keeper:2,guard:-5,snuff:-6,loner:-2},fangyuan:{keeper:-6,guard:-4,snuff:-2,loner:-3},jiugao:{keeper:-2,guard:3,snuff:4,loner:0},yanguan:{keeper:20,guard:15,snuff:15,loner:6},luoqi:{keeper:-9,guard:-2,snuff:-1,loner:-3},songxiao:{keeper:2,guard:2,snuff:2,loner:2},ruanxiang:{keeper:-17,guard:-9,snuff:-11,loner:-3},lupiao:{keeper:7,guard:2,snuff:0,loner:1},xiaying:{keeper:-2,guard:0,snuff:1,loner:-1},daiduo:{keeper:3,guard:-2,snuff:-1,loner:0},jitong:{keeper:15,guard:0,snuff:3,loner:3},guying:{keeper:-3,guard:9,snuff:7,loner:1},wenbo:{keeper:-5,guard:-1,snuff:-2,loner:-1},guting:{keeper:1,guard:6,snuff:3,loner:2},keyuan:{keeper:-7,guard:-2,snuff:-5,loner:-1},feizhan:{keeper:-14,guard:-7,snuff:-10,loner:-3},baidu:{keeper:-15,guard:-3,snuff:-5,loner:-3},wutie:{keeper:5,guard:-6,snuff:-4,loner:0},shigong:{keeper:23,guard:4,snuff:3,loner:13},leidatong:{keeper:2,guard:-5,snuff:1,loner:-1},niudun:{keeper:-2,guard:-4,snuff:0,loner:-3}};
 CD.FAC = {法: '#3a72d8', 刺: '#8a4fd6', 战: '#c8432a', 射: '#c98a14', 辅: '#23936a', 坦: '#64727c'};
 if (typeof module !== 'undefined') module.exports = CD;
 })(typeof window !== 'undefined' ? window : globalThis);
