@@ -10,7 +10,7 @@ const OPEN = CD.OPEN = new Set(['needle', 'joy', 'yin']);
 const isCard = x => !!x && typeof x === 'object' && x.id !== undefined && x.h > 0 && !!CD.KINDS[x.k], team = r => r === 'guard' ? 'keeper' : r;
 
 /* ---------- 复制一局 ---------- */
-class Trial extends CD.Game { constructor(G, cp, seed) { super({roles: [], heroes: [], seed, scout: false}); for (const k in G) if (typeof G[k] !== 'function' && !/^(R|io|logs|hard)$/.test(k)) this[k] = cp(G[k]); for (const p of this.ps) p.human = false; } log() {} ev() {} skill() {} }
+class Trial extends CD.Game { constructor(G, cp, seed) { super({roles: [], heroes: [], seed, scout: false}); for (const k in G) if (typeof G[k] !== 'function' && !/^(R|io|logs|hard|notes|trace)$/.test(k)) this[k] = cp(G[k]); for (const p of this.ps) p.human = false; } log() {} ev() {} skill() {} }
 const fixed = new Set([CD.SCOUT, CD.JOY]); for (const h of Object.values(CD.HEROES)) { fixed.add(h); h.skills.forEach(s => fixed.add(s)); }
 /* 返回 [复制的局, 原来的牌或人 → 复制的]。技能和角色资料是常量，不复制 */
 function copy(G, seed) {
@@ -79,14 +79,15 @@ async function trial(G, p, a, seed, turns) {
 const pause = typeof setImmediate === 'function' ? () => new Promise(r => setImmediate(r)) : (() => { const c = new MessageChannel(), q = []; c.port1.onmessage = () => q.shift()(); return () => new Promise(r => { q.push(r); c.port2.postMessage(0); }); })();
 /* 困难档在出牌阶段选下一步。返回值和 G.aiPlay 一样 */
 CD.think = async function (G, p, o = CD.THINK) {
-  const l = options(G, p); if (l.length < 2 || G.over || l[0].card && /^(dig|market)$/.test(G.kind(p, l[0].card))) return l[0]; /* 摸牌的锦囊先用掉，不用想 */ const end = performance.now() + o.ms, got = l.map(() => []), base = G.turnNo * 7919 + p.i * 31 + p.hand.length * 104729, avg = i => got[i].reduce((a, b) => a + b, 0) / got[i].length;
+  const tr = G.trace, l = options(G, p), say = why => { if (tr) tr.think = {why, best: 0}; return l[0]; }; if (l.length < 2 || G.over) return say('只有这一件事可做，没有试打'); if (l[0].card && /^(dig|market)$/.test(G.kind(p, l[0].card))) return say('摸牌的锦囊先用掉，没有试打'); const end = performance.now() + o.ms, got = l.map(() => []), base = G.turnNo * 7919 + p.i * 31 + p.hand.length * 104729, avg = i => got[i].reduce((a, b) => a + b, 0) / got[i].length;
   let live = l.map((_, i) => i), r = 0, t = performance.now();
   try { think: for (const [upto, keep] of o.plan) {
     for (; r < upto; r++) for (const i of live) { if (performance.now() > end) break think; got[i].push(await trial(G, p, l[i], base + r * 65537, o.turns)); if (performance.now() - t > 10) { await pause(); t = performance.now(); if (G.over) return l[0]; } }
     live.sort((a, b) => avg(b) - avg(a)); live = live.slice(0, keep); if (!live.includes(0)) live.push(0);
-  } } catch (e) { console.error('试打出错，改用普通打法', e); return l[0]; }
+  } } catch (e) { console.error('试打出错，改用普通打法', e); return say('试打出错，改用普通打法'); }
   /* 同一遍用的是同一批随机牌，逐遍比差距；明显更好才改主意 */
   let best = 0, top = 0; for (const i of live) { const n = Math.min(got[i].length, got[0].length); if (!i || n < o.least) continue; const d = got[i].slice(0, n).map((v, j) => v - got[0][j]), m = d.reduce((a, b) => a + b, 0) / n, se = Math.sqrt(d.reduce((a, b) => a + (b - m) ** 2, 0) / n / n); if (m > top && m > Math.max(.003, 1.5 * se)) { best = i; top = m; } }
+  if (tr) tr.think = {best, top, late: r < o.plan[o.plan.length - 1][0], list: l.map((a, i) => [a, got[i].length ? avg(i) : null, got[i].length])};
   return l[best];
 };
 CD.trial = {copy, hide, options};
