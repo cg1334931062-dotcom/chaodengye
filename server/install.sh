@@ -75,7 +75,7 @@ R=$D/releases/$NEW; rm -rf "$R"; mkdir "$R"; chown chaodengye: "$R"
 curl -fsSL -m 300 "https://codeload.github.com/$REPO/tar.gz/$NEW" | runuser -u chaodengye -- tar -xz -C "$R" --strip-components 1
 (cd "$R/server" && runuser -u chaodengye -- env PATH="$PATH" HOME="$R" npm_config_cache="$R/.npm" npm ci --omit=dev --ignore-scripts --no-audit --no-fund); rm -rf "$R/.npm"; chown -R root: "$R"
 if [ -n "$OLD" ] && busy; then rm -rf "$R"; echo '有人在玩，下次再更新'; exit 0; fi
-use() { ln -sfn "$1" $D/app.new; mv -T $D/app.new $D/app; systemctl restart chaodengye; }
+use() { ln -sfn "$1" $D/app.new; mv -T $D/app.new $D/app; systemctl restart chaodengye || true; }
 use "$R"; for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 1; if curl -fs -m 3 http://127.0.0.1:$PORT/health >/dev/null; then echo "已更新到 $NEW"; for x in $D/releases/*; do [ "$x" = "$R" ] || [ "$x" = "$OLD" ] || rm -rf "$x"; done; exit 0; fi; done
 echo "$NEW" > $D/bad; echo '新版本起不来，退回旧版' >&2; [ -n "$OLD" ] && use "$OLD"; exit 1
 U
