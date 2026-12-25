@@ -396,6 +396,7 @@ class Game {
       if (d > 0 && src.alive && !this.over) { await this.each(src, 'onHit', t, o);
         const ms = [t.eq.p, t.eq.m].filter(Boolean); if (w() === 'bow' && t.alive && ms.length) { const x = await this.chooseCards(src, {title: `【望潮弓】：弃掉${t.n}的一张信物？`, list: ms, min: 1, max: 1, opt: true, ai: () => [ms[0]]}); await this.discard(t, x); } }
     }
+    if (src.alive && !this.over) await this.each(src, 'hitDone', res.some(Boolean), ts);
     return res;
   }
   async twinAsk(src, t) { const c = await this.respond(t, `${src.n}的【双股刃】：弃一张手牌，否则对方摸一张牌`, () => true, l => this.att(t, src) > -.8 && t.hand.length > 2 && this.val(t, this.cheap(t, l)[0]) < 4.5 ? this.cheap(t, l)[0] : null); if (c) await this.discard(t, [c]); else await this.draw(src, 1); }
