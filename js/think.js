@@ -6,12 +6,12 @@ const CD = root.CD, num = CD.num;
 /* turns 往后看几个回合；plan 每步是 [每个行动累计试几遍, 留下几个行动]；least 至少试过几遍才改主意；ms 最多想多久，慢手机到时间就用已有的结果 */
 CD.THINK = {turns: 3, plan: [[8, 4], [24, 1]], least: 5, ms: 900};
 /* 放在角色身上、正面朝上的牌（其余的一律当看不到）。加新技能时，正面朝上的要登记在这里 */
-const OPEN = CD.OPEN = new Set(['needle', 'joy', 'yin']);
+const OPEN = CD.OPEN = new Set(['needle', 'joy', 'yin', 'sand', 'stars']);
 const isCard = x => !!x && typeof x === 'object' && x.id !== undefined && x.h > 0 && !!CD.KINDS[x.k], team = r => r === 'guard' ? 'keeper' : r;
 
 /* ---------- 复制一局 ---------- */
 class Trial extends CD.Game { constructor(G, cp, seed) { super({roles: [], heroes: [], seed, scout: false}); for (const k in G) if (typeof G[k] !== 'function' && !/^(R|io|logs|hard|notes|trace)$/.test(k)) this[k] = cp(G[k]); for (const p of this.ps) p.human = false; } log() {} ev() {} skill() {} }
-const fixed = new Set([CD.SCOUT, CD.JOY]); for (const h of Object.values(CD.HEROES)) { fixed.add(h); h.skills.forEach(s => fixed.add(s)); }
+const fixed = new Set([CD.SCOUT, CD.JOY, CD.VEIL]); for (const h of Object.values(CD.HEROES)) { fixed.add(h); h.skills.forEach(s => fixed.add(s)); }
 /* 返回 [复制的局, 原来的牌或人 → 复制的]。技能和角色资料是常量，不复制 */
 function copy(G, seed) {
   const m = new Map(), cp = x => {
@@ -70,7 +70,7 @@ async function act(S, p, a) {
 async function trial(G, p, a, seed, turns) {
   const [S, to] = copy(G, seed), me = S.ps[p.i]; hide(S, me);
   if (await act(S, me, a.end ? a : {...a, card: a.card && to(a.card), cards: a.cards?.map(to), targets: a.targets?.map(to)})) for (let i = 0; i < 40 && me.alive && !S.over; i++) if (!await act(S, me, S.aiPlay(me))) break;
-  if (me.alive && !S.over) await S.each(me, 'playEnd'); await S.after(me); const k = S.ps.findIndex(q => q.role === 'keeper');
+  await S.playDone(me); await S.after(me); const k = S.ps.findIndex(q => q.role === 'keeper');
   for (let i = me.i, n = 0; n < turns && !S.over;) { i = (i + 1) % S.ps.length; if (i === k) { S.round++; for (const q of S.ps) q.r = {}; await S.all('roundStart'); } if (S.ps[i].alive) { await S.turn(S.ps[i]); n++; } }
   return worth(S, team(p.role));
 }

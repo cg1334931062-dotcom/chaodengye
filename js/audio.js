@@ -75,6 +75,7 @@ function score(e, me) {
     case 'discard': for (let i = 0; i < Math.min(3, e.cs.length); i++) add('discard', 1 - i * .15, i * .08); break;
     case 'contest': add('contest'); if (p === me || e.q === me) add((p === me ? e.r : -e.r) > 0 ? 'cwin' : 'close', 1, .62); break;
     case 'turn': act = null; add(p === me ? 'my' : 'turn'); break;
+    case 'debut': add(`sk:${p.h.id}:登场`); break;
     case 'scout': add(e.yes ? 'yes' : 'no'); break;
     case 'round': out.push(['round', 1, 0]); break; case 'die': out.push(['die', 1, 0]); break;
     case 'heal': case 'shield': case 'flip': case 'miss': case 'block': case 'dying': case 'pool': case 'take': case 'gift': case 'bane': case 'show': case 'mark': add(e.t);
