@@ -25,7 +25,7 @@ wss.on('connection', ws => {
   const c = {ws, bad: 0, n: 0, room: null, man: null, send: o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }}; ws.alive = true; ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {});
   const calm = setInterval(() => { c.n = 0; }, 1000);
   ws.on('message', b => {
-    if (++c.n > 30) { ws.close(); return; } let d; try { d = JSON.parse(b); } catch { return; } if (!d || typeof d !== 'object') return; const R = c.room, m = c.man;
+    if (++c.n > 30) { ws.close(); return; } let d; try { d = JSON.parse(b); } catch { return; } if (!d || typeof d !== 'object') return; if (d.k === 'hi') { c.send({k: 'hi'}); return; } const R = c.room, m = c.man;
     if (!m) { if (Object.hasOwn(act, d.k)) act[d.k](c, d); return; }
     if (d.k === 'size') R.setSize(m, d.n); else if (d.k === 'start') R.start(m); else if (d.k === 'pick') R.pick(m, d.id); else if (d.k === 'ans') R.answer(m, d.id, d.a, d.mute); else if (d.k === 'auto') R.setAuto(m, d.on); else if (d.k === 'leave') { R.leave(m); c.room = c.man = null; }
   });

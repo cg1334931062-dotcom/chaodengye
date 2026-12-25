@@ -4,19 +4,21 @@
 'use strict';
 const CD = window.CD, U = CD.UI, {$, ic, mark, store} = U, url = document.body.dataset.ws; if (!url) return;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), keep = {get() { try { return JSON.parse(sessionStorage.getItem('cdy-room')); } catch { return null; } }, set(v) { store.set('room', v); try { if (v) sessionStorage.setItem('cdy-room', JSON.stringify(v)); else sessionStorage.removeItem('cdy-room'); } catch { /* 无痕模式 */ } }};
-let ws = null, room = null, seat = 0, names = [], chain = Promise.resolve(), queued = 0, asking = 0, gone = new Set(), until = 0, span = 0, tick = 0, tries = 0, first = null, epoch = 0, ended = false, form = null;
+let ws = null, room = null, seat = 0, names = [], chain = Promise.resolve(), queued = 0, asking = 0, gone = new Set(), until = 0, span = 0, tick = 0, tries = 0, first = null, heard = 0, epoch = 0, ended = false, form = null;
 const say = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 
 /* ---------- 连接：断了自己重连 ---------- */
 function connect(hello) {
   first = hello; if (ws) { ws.onclose = null; ws.close(); } const w = ws = new WebSocket(new URL(url, location.href).href.replace(/^http/, 'ws'));
-  w.onopen = () => say(first); w.onmessage = e => { if (w === ws) got(JSON.parse(e.data)); }; w.onclose = () => { if (w !== ws) return; ws = null; lost(); };
+  heard = Date.now(); w.onopen = () => say(first); w.onmessage = e => { if (w !== ws) return; heard = Date.now(); got(JSON.parse(e.data)); }; w.onclose = () => { if (w !== ws) return; ws = null; lost(); };
 }
 function lost() {
-  const k = keep.get(); if (!room || !k) { fail('连不上服务器，检查一下网络再试'); return; }
-  note('连接断了，正在重连……'); const n = ++epoch; if (++tries > 40) { out('一直连不上，已离开房间'); return; } setTimeout(() => { if (n === epoch && !ws) connect({k: 'back', ...k}); }, Math.min(8000, 700 * 1.5 ** tries));
+  const k = keep.get(); if (!k || !(room || first.k === 'back')) { fail('连不上服务器，检查一下网络再试'); return; }
+  note(room ? '连接断了，正在重连……' : '正在回到房间……'); const n = ++epoch; if (++tries > 40) { out('一直连不上，已离开房间'); return; } setTimeout(() => { if (n === epoch && !ws) connect({k: 'back', ...k}); }, Math.min(8000, 700 * 1.5 ** tries));
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && room && !ws) { tries = 0; epoch++; connect({k: 'back', ...keep.get()}); } });
+/* 网络悄悄断掉时浏览器不一定知道：每 5 秒问一声，15 秒没动静就当断了 */
+setInterval(() => { if (!ws) return; if (Date.now() - heard > 15000) { const w = ws; ws = null; w.onclose = null; w.close(); lost(); } else say({k: 'hi'}); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (room || first?.k === 'back') && keep.get() && !ws) { tries = 0; epoch++; connect({k: 'back', ...keep.get()}); } });
 const note = s => { const b = $('netbar'); b.hidden = !s; b.textContent = s || ''; };
 /* 离开房间，回到首页或联机页 */
 function out(why, home) { const w = ws; ws = null; if (w) { w.onclose = null; w.close(); } epoch++; keep.set(null); room = null; names = []; chain = Promise.resolve(); queued = 0; asking = 0; clearInterval(tick); note(''); U.drop(); U.net = null; if (home) U.home(); else { lobby(); if (why) fail(why); } }
@@ -25,6 +27,7 @@ const fail = s => { const e = $('lobErr'); if (e) e.textContent = s; busy(false)
 /* ---------- 收消息：有动画的排队播，不能等的马上办 ---------- */
 const later = f => { const n = epoch; queued++; U.rush = queued > 5; chain = chain.then(() => n === epoch ? f() : null).catch(e => console.error(e)).then(() => { queued--; U.rush = queued > 5; }); };
 const now = {
+  hi() {},
   in(d) { keep.set({code: d.code, token: d.token}); tries = 0; epoch++; chain = Promise.resolve(); queued = 0; asking = 0; gone.clear(); note(''); U.net = API; if (location.hash) history.replaceState(null, '', location.pathname); },
   room(d) { const was = room; room = d; if (!was || !$('lobby').hidden || (d.state === 'lobby' && !U.G && $('home').hidden)) lobby(); },
   err(d) { if (d.back) out($('lobby').hidden && !room ? '' : d.why, $('lobby').hidden && !room); else fail(d.why); },
@@ -84,5 +87,5 @@ $('btnLob').onclick = () => { if (room) API.leave(); else U.home(); };
 $('btnNet').hidden = false; $('btnNet').insertAdjacentHTML('afterbegin', ic('ppl')); $('btnNet').onclick = () => { const k = store.get('room', null); lobby(); if (k) offer(k); };
 /* 上次的房间可能还开着：给一个回去的按钮 */
 const offer = k => { $('lob').insertAdjacentHTML('afterbegin', `<button class="alt re" id="reb">回到刚才的房间 ${esc(k.code)}</button>`); $('reb').onclick = () => connect({k: 'back', code: k.code, token: k.token}); };
-const had = keep.get(), inv = location.hash.match(/^#(\d{6})$/); if (had && !(inv && inv[1] !== had.code)) connect({k: 'back', ...had}); else if (inv) { form = {code: inv[1]}; lobby(); }
+const had = keep.get(), inv = location.hash.match(/^#(\d{6})$/); if (had && !(inv && inv[1] !== had.code)) { note('正在回到房间……'); connect({k: 'back', ...had}); } else if (inv) { form = {code: inv[1]}; lobby(); }
 })();
