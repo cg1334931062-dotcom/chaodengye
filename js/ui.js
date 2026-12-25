@@ -4,7 +4,7 @@ const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, n
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
 const opt = store.get('opt', {n: 8, role: '', speed: 1, sound: true}); SND.set(opt.sound); for (const k of ['music', 'fx']) SND.level(k, opt[k] ?? .7); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
-let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {}, mute = 0;
+let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {}; const mute = new WeakSet(); /* 点过“这张锦囊不再问”的那几轮拨雾询问 */
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : c.gift ? '<em class="nat G">赠</em>' : '';
 const RCOL = {keeper: '#a97a18', guard: '#2f8a69', snuff: '#b23a22', loner: '#6a5796'};
 /* 小图标：线条，跟着文字颜色走 */
@@ -199,7 +199,7 @@ function rules() {
     dist: `<p class="lead">隔几个座位就是几点距离，两边取近的一边。出局的人不算。</p><div class="ds">${face('songxiao', '你', '起点', 'me')}${face('axu', '下家', '距离 1')}${face('wenbo', '隔一位', '距离 2')}${face('guting', '隔两位', '距离 3')}${face('niudun', '正对面', '距离 4')}</div><div class="pl">${row(ART.icon('bow'), '武器：打得更远', '空手的攻击范围是 1。【突袭】只能打到范围以内的人。')}${row(ART.icon('boots'), '快靴：离别人更近', '你到其他角色的距离减 1。')}${row(ART.icon('bell'), '雾铃：让别人更远', '其他角色到你的距离加 1。')}</div><p>轮到你时，每个头像右下角会标出“距几”。</p>`,
     card: `<p class="lead">左上角是点数和花色。<b class="rd">♥ ♦ 是红色</b>，<b>♠ ♣ 是黑色</b>。A 是 1 点，J、Q、K 是 11、12、13 点。</p><div class="cs">${[['hit', 0, 7, '基本牌', '攻击、闪避、回复。用完就弃掉。'], ['tide', 1, 1, '锦囊牌', '效果各不相同，可以被【拨雾】抵消。'], ['fog', 2, 6, '延时锦囊牌', '先放在对方面前，到其判定时才生效。'], ['mirror', 3, 2, '装备牌', '放在自己面前，一直有效，直到被换掉或拆掉。']].map(([k, s, h, n, d]) => `<div>${ex(k, s, h)}<b>${n}</b><p>${rich(d)}</p></div>`).join('')}</div><h3>几个常见说法</h3><dl><dt>${ic('flip')}判定</dt><dd>翻开牌堆顶的一张牌，看它的点数、花色或颜色。</dd><dt>${ic('bolt')}火、雷伤害</dt><dd>${rich('被【连缆】横置的角色受到后，会把同样的伤害传给其他横置的角色。')}</dd><dt>${ic('drop')}毒菇</dt><dd>${rich('弃掉、使用、打出或拼点，都算【毒菇】正面朝上离开手牌。被别人拿走、扣着放下不算。')}</dd><dt>${ic('shield')}护盾</dt><dd>比体力先扣，头像上是浅蓝色标记，最多 5 点。</dd></dl>`,
     view: `<div class="lg"><div>${arrow('harm')}<p><b>红色箭头</b>伤害或妨碍</p></div><div>${arrow('help')}<p><b>绿色箭头</b>帮助</p></div><div>${arrow('gold')}<p><b>金色箭头</b>其他效果</p></div><div><i class="bx g"></i><p><b>金框</b>正在行动的人</p></div><div><i class="bx w"></i><p><b>白框</b>可以选的目标</p></div><div><i class="bx r"></i><p><b>红框</b>正被攻击或妨碍</p></div><div><span class="tg bad">困雾</span><p><b>红色标签</b>会影响行动的状态</p></div><div><span class="tg">塔</span><p><b>灰色标签</b>技能留下的标记</p></div><div><span class="role"><i>?</i></span><p><b>圆标</b>身份，问号是还不知道</p></div></div>`,
-    op: `<dl><dt>${ic('play')}出牌</dt><dd>点牌，再点目标，然后按确定。</dd><dt>${ic('eye')}看效果</dt><dd>鼠标停在牌、装备、技能或角色头像上，会弹出说明。手机上长按。</dd><dt>${ic('ppl')}看完整角色牌</dt><dd>点角色头像。</dd><dt>${ic('mark')}记身份</dt><dd>点别人头像左上角的问号，可以记下你猜的身份。</dd><dt>${ic('no')}不想每次都问拨雾</dt><dd>${rich('被问到要不要打出【拨雾】时，点“本轮不拨雾”，这一轮就不再问。想恢复，点技能旁的同名按钮。')}</dd><dt>${ic('moon')}结束回合</dt><dd>还有牌能用时，要点两下才结束。</dd><dt>${ic('bolt')}速度、声音、托管</dt><dd>在右上角。手机上点“更多”。</dd><dt>${ic('key')}键盘</dt><dd>回车是确定，Esc 是取消。</dd></dl>`
+    op: `<dl><dt>${ic('play')}出牌</dt><dd>点牌，再点目标，然后按确定。</dd><dt>${ic('eye')}看效果</dt><dd>鼠标停在牌、装备、技能或角色头像上，会弹出说明。手机上长按。</dd><dt>${ic('ppl')}看完整角色牌</dt><dd>点角色头像。</dd><dt>${ic('mark')}记身份</dt><dd>点别人头像左上角的问号，可以记下你猜的身份。</dd><dt>${ic('no')}不想逐个问拨雾</dt><dd>${rich('一张锦囊有好几个目标时，会逐个问你要不要打出【拨雾】。点“这张锦囊不再问”，直到它结算完都不再问；下一张锦囊照常问。')}</dd><dt>${ic('moon')}结束回合</dt><dd>还有牌能用时，要点两下才结束。</dd><dt>${ic('bolt')}速度、声音、托管</dt><dd>在右上角。手机上点“更多”。</dd><dt>${ic('key')}键盘</dt><dd>回车是确定，Esc 是取消。</dd></dl>`
   };
   const L = [['role', '身份'], ['turn', '回合'], ['dist', '距离'], ['card', '牌'], ['view', '看懂画面'], ['op', '操作'], ['snd', '声音']];
   modal(head('玩法说明', tabs('rt', L, 'role')) + '<div id="rp" class="rp"></div>', 'doc'); const go = k => { $('sheet').parentNode.scrollTop = 0; if (k === 'snd') sounds(); else $('rp').innerHTML = P[k]; }; bindTabs('rt', go); go('role');
@@ -273,7 +273,7 @@ const CELL = {7: ['2/4', '1/4', '1/3', '1/2', '1/1', '2/1', '2/2'], 4: ['1/4', '
 function start(heroId) {
   SND.init(); const n = opt.n;
   const d = deal, roles = d.roles; d.take(0, heroId); d.auto(); delete deals[d.key]; const heroes = d.heroes;
-  ART.load(heroes.map(id => 'h-' + id)); const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; mute = 0; window.__G = g;
+  ART.load(heroes.map(id => 'h-' + id)); const g = G = new CD.Game({roles, heroes, human: 0, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; window.__G = g;
   g.io = {ask: (p, r) => g === G ? ask(p, r) : (r.none ?? null), ev: e => g === G ? onEv(e) : null, log: (s, c) => { if (g !== G) return; feed.push([s, c]); if (feed.length > 5) feed.shift(); }};
   show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; $('hand').innerHTML = ''; now = base = null; arrows = new Map(); cardEl = new Map(); from = null;
   $('seats').innerHTML = ''; $('me').innerHTML = ''; seats = g.ps.map((p, i) => { const el = document.createElement('div'); el.className = 'seat'; el.dataset.p = i; el.style.setProperty('--f', FAC[p.h.fac]); el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', p.n);
@@ -401,7 +401,7 @@ let askAt = 0, endArm = false, endT = 0; // askAt：这次询问出现的时刻�
 const early = () => only(req) && performance.now() - askAt < 350; // 刚弹出就点到的“确定”多半是上一步的连点，不算
 function arm() { endArm = true; clearTimeout(endT); endT = setTimeout(() => { if (endArm) { endArm = false; if (req) render(); } }, 4000); SND.play('nope'); render(); }
 function ask(p, r) {
-  if (r.tag === 'clear' && mute === G.round) return Promise.resolve(r.none);
+  if (r.poll && mute.has(r.poll)) return Promise.resolve(r.none);
   if (auto || skipAll) return wait(auto && !skipAll ? 200 * SPEED[opt.speed][1] : 0).then(() => r.ai ? r.ai() : r.none ?? null);
   return new Promise(resolve => { req = {...r, resolve}; sel = {cards: only(r) ? r.list.slice() : [], targets: [], skill: null}; endArm = false; askAt = performance.now(); stale(); if (r.t !== 'play') { SND.play(base && base.tone === 'harm' && base.ts.includes(me) && r.t === 'cards' ? 'askhit' : 'ask'); if (base && base.ts.includes(me) && !(now && now.av.has(me))) back(); }
     if (innerWidth > 820 && r.t === 'cards' && base && base.pool && r.list.every(c => base.pool.some(x => x.c === c))) { back(); req.pool = true; }
@@ -520,10 +520,9 @@ function render() {
   put($('feed'), feed.slice(-3).map(([t, c]) => `<p class="l-${c || ''}">${t}</p>`).join(''));
   $('mine').className = req ? 'need' : '';
   // 技能与装备
-  const as = me.alive ? G.actives(me) : [], muted = mute === G.round && !!mute;
-  put($('skills'), as.map(k => `<button data-s="${k.id}">${k.n}</button>`).join('') + (me.alive ? G.eqs(me).map(c => `<span class="eqp" data-k="${c.k}">${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('') : '') + (muted && me.alive ? '<button id="unmute" class="mute">本轮不拨雾 ×</button>' : ''));
+  const as = me.alive ? G.actives(me) : [];
+  put($('skills'), as.map(k => `<button data-s="${k.id}">${k.n}</button>`).join('') + (me.alive ? G.eqs(me).map(c => `<span class="eqp" data-k="${c.k}">${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('') : ''));
   for (const b of $('skills').querySelectorAll('[data-s]')) { const k = as.find(x => x.id === b.dataset.s), ok = play && G.skillOk(me, k); b.className = (ok ? 'use ' : '') + (sel && sel.skill === k ? 'on' : ''); b.onclick = () => { endArm = false; if (!ok) { if (!play) { detail(me); return; } sel = {cards: [], targets: [], skill: null, why: k}; SND.play('nope'); render(); return; } sel = {cards: [], targets: [], skill: sel.skill === k ? null : k}; SND.play('pick'); autoTarget(); render(); }; }
-  if (muted && me.alive) $('unmute').onclick = () => { mute = 0; render(); };
   hand(s);
   /* 【开市】在台面上直接挑 */
   const pcs = now && now.pool ? $('played').querySelectorAll('.pc') : []; pcs.forEach((el, i) => { const c = now.pool[i].c, can = !!(req && req.pool && s.cards.includes(c)); el.classList.toggle('can', can); el.classList.toggle('sel', can && sel.cards.includes(c)); el.firstChild.onclick = can ? () => clickCard(c) : null; });
@@ -534,7 +533,7 @@ function render() {
   else { $('ask').innerHTML = `${pict(s.title)}${s.sub ? `<small>${s.sub}</small>` : ''}`; if (!req.tray) {
     if (play) { if (sel.skill || sel.cards.length) { add('取消', cancel); add('确定', confirm, 'ok', !s.ok); } else add(endArm ? '再点一次结束' : '结束回合', () => { if (s.cards.length && !endArm) { sel = {cards: [], targets: [], skill: null}; arm(); return; } endArm = false; SND.play('end'); answer({end: true}); }, endArm ? 'arm' : s.cards.length || sel.peek ? '' : 'ok'); }
     else if (req.t === 'option') { if (req.opt) add('不发动', cancel); for (const [v, t] of req.opts) add(t, () => { SND.play('ok'); answer(v); }, 'pickone' + (/^[♥♦]$/.test(t) ? ' rd' : '')); }
-    else if (req.t === 'yes') { add('不发动', cancel); add('发动', confirm, 'ok'); } else { if (req.tag === 'clear') add('本轮不拨雾', () => { mute = G.round; answer([]); }); if (req.opt) add(req.t === 'targets' ? '不发动' : '不出', cancel); add('确定', confirm, 'ok', !s.ok); } } }
+    else if (req.t === 'yes') { add('不发动', cancel); add('发动', confirm, 'ok'); } else { if (req.poll) add('这张锦囊不再问', () => { mute.add(req.poll); answer([]); }); if (req.opt) add(req.t === 'targets' ? '不发动' : '不出', cancel); add('确定', confirm, 'ok', !s.ok); } } }
   const cu = $('cursor'), R = box($('game')); cu.firstChild.textContent = G.cur && G.cur !== me ? (at < 0 ? '行动中' : G.ph === 'start' || G.ph === 'finish' ? PH[at][2] : PH[at][1] + '中') : ''; cu.hidden = !(G.cur && G.cur !== me && G.cur.alive && !G.over); if (!cu.hidden) { const r = seatBox(G.cur), z = seats[G.cur.i]; Object.assign(cu.style, {left: r.left - R.left - 4 + 'px', top: r.top - R.top - 4 + 'px', width: z.offsetWidth + 8 + 'px', height: z.offsetHeight + 8 + 'px'}); }
   drawArrows(ar); $('played').classList.toggle('old', play);
   tipSync();

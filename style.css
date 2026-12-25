@@ -1,7 +1,7 @@
-@font-face{font-family:Deng;src:url(font/deng.woff2?v=d73b99da) format("woff2");font-display:swap}
+@font-face{font-family:Deng;src:url(font/deng.woff2?v=853398df) format("woff2");font-display:swap}
 @font-face{font-family:Shi;src:url(font/shi.woff2?v=b3e6a3a4) format("woff2");font-display:swap}
 @font-face{font-family:Bi;src:url(font/bi.woff2?v=a54e7f11) format("woff2");font-display:swap}
-@font-face{font-family:Hua;src:url(font/deng.woff2?v=d73b99da) format("woff2");font-display:swap;unicode-range:U+2660-2667}
+@font-face{font-family:Hua;src:url(font/deng.woff2?v=853398df) format("woff2");font-display:swap;unicode-range:U+2660-2667}
 :root{color-scheme:dark;--ink:#14262b;--paper:#f3e6cc;--red:#d64f2c;--gold:#e6b653;--sea:#1d4650;--deep:#10272d;--line:#3a636b;--txt:#f1ead9;--dim:#b4c4c0;--d:0;--board:#0b1d22;--harm:#ff6a42;--help:#86dca4;--soft:#e3d2ae;
   --dn:"Deng","Shi","Kaiti SC","STKaiti","KaiTi",serif;--bi:"Bi","Deng","KaiTi",serif;--ui:"Hua","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
@@ -192,7 +192,6 @@ h1,h2,h3,p{margin:0}
 #tip .t1{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}#tip .t1 b{font:400 21px/1.3 var(--dn)}#tip .t1 em{font-style:normal;font-size:13px;color:#6a6650}#tip .t1 i{margin-left:auto;font-style:normal;font-size:13px;background:#dcc99f;border-radius:5px;padding:0 7px}#tip .t2{color:#4b4a3b}#tip .t2+.t2{margin-top:2px}
 #tip .t3{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:4px}#tip .t3 span{display:flex;align-items:center;gap:4px}#tip .t3 svg{width:24px;height:24px;mix-blend-mode:multiply}#tip .t3 .fc{width:26px;height:26px;border-width:1.5px}#tip .t3 .fc svg{width:100%;height:100%;mix-blend-mode:normal}#tip .t4{display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;margin-top:7px;padding-top:7px;border-top:1px solid #d9c597;font-size:13px;line-height:1.5}#tip .t4 b{font:400 17px/1.25 var(--dn);color:#86461d}#tip strong{font:inherit;font-weight:700;color:inherit}#tip .op{padding-left:1.1em;text-indent:-1.1em}
 .kw[data-k],.kw[data-s]{text-decoration:underline dotted 1px;text-underline-offset:4px;cursor:help}.rd{color:#c0301a}
-#skills .mute{box-shadow:inset 0 0 0 1.5px var(--gold);color:var(--gold);background:none}
 /* 说明和记录：标题和分页固定在上方 */
 .sheet.doc{width:min(820px,100%);height:min(720px,92dvh);padding:0 28px 28px}.shd{position:sticky;top:0;z-index:3;background:var(--paper);display:grid;grid-template-columns:1fr auto;align-items:center;padding:18px 0 0;margin-bottom:18px;border-bottom:2px solid #d9c597}.shd h2{margin:0}.cls{width:40px;height:40px;border-radius:50%;font-size:28px;line-height:1}.cls:hover{background:var(--soft)}
 .tabs{grid-column:1/-1;display:flex;gap:4px;margin-top:8px;overflow-x:auto;scrollbar-width:none}.tabs button{padding:8px 16px 9px;font-size:16px;white-space:nowrap;border-radius:8px 8px 0 0;color:#5b5a48}.tabs button:hover{background:var(--soft)}.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}

@@ -136,7 +136,7 @@ class Game {
     return req.ai ? req.ai() : (req.none ?? null);
   }
   yes(p, title, ai, d) { return this.ask(p, {t: 'yes', title, d, ai: () => !!num(ai), none: false}); }
-  respond(p, title, f, ai, tag) { const list = p.hand.filter(f); return list.length ? this.ask(p, {t: 'cards', tag, title, list, min: 1, max: 1, opt: true, ai: () => { const c = ai(list); return c ? [c] : []; }, none: []}).then(r => r && r[0] || null) : Promise.resolve(null); }
+  respond(p, title, f, ai, tag, poll) { const list = p.hand.filter(f); return list.length ? this.ask(p, {t: 'cards', tag, poll, title, list, min: 1, max: 1, opt: true, ai: () => { const c = ai(list); return c ? [c] : []; }, none: []}).then(r => r && r[0] || null) : Promise.resolve(null); }
   async chooseCards(p, o) { // o:{title,list,min,max,opt,ai}
     if (!o.list.length) return [];
     const min = Math.min(o.min ?? 1, o.list.length), max = Math.min(o.max ?? min, o.list.length);
@@ -400,7 +400,8 @@ class Game {
     return res;
   }
   async twinAsk(src, t) { const c = await this.respond(t, `${src.n}的【双股刃】：弃一张手牌，否则对方摸一张牌`, () => true, l => this.att(t, src) > -.8 && t.hand.length > 2 && this.val(t, this.cheap(t, l)[0]) < 4.5 ? this.cheap(t, l)[0] : null); if (c) await this.discard(t, [c]); else await this.draw(src, 1); }
-  async nullified(src, t, k, bad) {
+  /* poll：一张牌对好几个目标逐个询问时，这些询问共用的记号，界面据此“这张锦囊不再问” */
+  async nullified(src, t, k, bad, poll) {
     let on = true;
     for (let i = 0; i < 6; i++) { let hit = null;
       for (const q of this.order(this.cur || src)) {
@@ -408,7 +409,7 @@ class Game {
           c => this.kind(q, c) === 'clear' || !!this.any(q, 'asClear', c), l => {
             const a = this.att(q, t), sev = {snatch: .55, toss: .45, duel: .45, blaze: .25, borrow: .3, tide: .4, din: .4, fog: .95, famine: .8, storm: .5, lantern: .3, salve: .35, dig: .2, market: .1, cable: .1}[k] || .3;
             let w = bad ? (a < -.7 ? sev + (t.hp <= 1 && /tide|din|duel|blaze/.test(k) ? .5 : 0) : 0) : (a > .7 ? sev : 0); if (!on) w = (bad ? a > .7 : a < -.7) ? .6 : 0; if (q === src && src !== t && on) w = 0;
-            return this.R() < w ? this.cheap(q, l)[0] : null; }, 'clear');
+            return this.R() < w ? this.cheap(q, l)[0] : null; }, 'clear', poll);
         if (c) { hit = [q, c]; break; } }
       if (!hit) break; const [q, c] = hit; await this.take(q, c); if (this.any(q, 'asClear', c) && c.k !== 'clear') q.r.usedClear = 1;
       const was = await this.played(q, c, 'clear', [], 'use'); await this.settle(q, c); await this.done(q, c, 'clear', was, 'use'); if (bad === on) this.help(q, t, .5); else this.harm(q, t, .3); on = !on; }
@@ -427,12 +428,13 @@ class Game {
     const bad = !/dig|lantern|market|salve/.test(k);
     if (DELAY.test(k)) { const t = ts[0]; if (t !== p) { this.harm(p, t, .7); if (await this.anyA(t, 'void', p, k)) return; } if (!t.alive) return; t.judge.push({c, k}); c.held = true; await this.ev('mark', {p: t}); return; }
     let pool = null; if (k === 'market') { const n = this.alive().length; if (!this.need(n)) return; pool = Array.from({length: n}, () => this.top()); this.log('【开市】亮出 ' + pool.map(x => this.cn(x)).join('、')); await this.ev('pool', {p, cs: pool.slice()}); }
+    const poll = ts.length > 1 ? {} : null;
     for (const t of ts) {
       if (this.over || (!p.alive && !pool)) break; if (!t.alive) continue;
       if ((k === 'tide' || k === 'din') && t.eq.a?.k === 'cape') { this.log(`${this.nm(t)}的【蓑衣】令【${CD.KINDS[k].n}】无效`); continue; }
       if (bad && ts.length === 1 && k !== 'cable' && t !== p) this.harm(p, t, /snatch|toss/.test(k) && t.judge.some(j => jk(j) !== 'storm') ? 0 : .7);
       if (ts.length === 1 && t !== p && await this.anyA(t, 'void', p, k)) continue;
-      if (await this.nullified(p, t, k, bad)) continue; if (!t.alive || !p.alive && !pool || this.over) continue;
+      if (await this.nullified(p, t, k, bad, poll)) continue; if (!t.alive || !p.alive && !pool || this.over) continue;
       if (k === 'dig') await this.draw(t, 2);
       else if (k === 'snatch') { const x = await this.pickFrom(p, t, `【暗渡】：获得${t.n}的一张牌`, true); if (x) { const pub = !t.hand.includes(x); if (t.judge.some(j => j.c === x)) this.help(p, t, .8); await this.steal(p, t, x); this.log(`${this.nm(p)}获得${this.nm(t)}的${pub ? this.cn(x) : '一张手牌'}`); await this.ev('move', {from: t, to: p, n: 1}); } }
       else if (k === 'toss') { const x = await this.pickFrom(p, t, `【掀摊】：弃掉${t.n}的一张牌`, true); if (x) { if (t.judge.some(j => j.c === x)) this.help(p, t, .8); await this.discard(t, [x]); } }
