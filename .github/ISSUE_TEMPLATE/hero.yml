@@ -4,7 +4,7 @@ title: "[角色] "
 body:
   - type: markdown
     attributes:
-      value: 请写原创的名字和故事，不要用现成游戏、动漫、小说里的角色。
+      value: 请写原创的名字和故事，不要用现成游戏、动漫、小说里的角色。提交后，设计会按 CC BY-NC-SA 4.0（署名、非商用、同样方式共享）发布。
   - type: input
     id: name
     attributes:
