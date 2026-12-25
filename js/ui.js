@@ -8,7 +8,7 @@ let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipA
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : c.gift ? '<em class="nat G">赠</em>' : '';
 const RCOL = {keeper: '#a97a18', guard: '#2f8a69', snuff: '#b23a22', loner: '#6a5796'};
 /* 小图标：线条，跟着文字颜色走 */
-const IP = {sun: 'M3 18h18M6 18a6 6 0 0 1 12 0M12 4v4M4.5 8.5l2.5 2.5M19.5 8.5L17 11', moon: 'M19 15A8 8 0 1 1 10 4a6.5 6.5 0 0 0 9 11z', map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', book: 'M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14', hp: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', hand: 'M9 4h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 7v13h10', range: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6', dist: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', round: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2', ppl: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5.5a3 3 0 0 1 0 6M18 14.5c2.3.8 3.5 2.7 3.5 5.5', skill: 'M12 3l2.6 5.8 6.4.7-4.8 4.2 1.4 6.3L12 16.8 6.4 20l1.4-6.3L3 9.5l6.4-.7z', mark: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01', sword: 'M20 4L9 15M20 4h-4l-8 8M20 4v4l-8 8M5 12l7 7M8 16l-4 4', out: 'M4 11a8 8 0 1 1 16 0c0 2.6-1.2 4.2-3 5v4H7v-4c-1.8-.8-3-2.4-3-5zM9 10v2M15 10v2M12 17v3', flip: 'M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5', bolt: 'M13 2L5 13h6l-1 9 8-12h-6z', draw: 'M12 3v11M7 9.5l5 5 5-5M4 20h16', play: 'M12 21V9M7 13.5l5-5 5 5M4 4h16', drop: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', tap: 'M6 3l12 10h-6l3 7-3 1-3-7-3 3z', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21', key: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8', ok: 'M4 12l5 6L20 6', no: 'M5 5l14 14M19 5L5 19', log: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4'};
+const IP = {on: 'M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11', off: 'M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5', sun: 'M3 18h18M6 18a6 6 0 0 1 12 0M12 4v4M4.5 8.5l2.5 2.5M19.5 8.5L17 11', moon: 'M19 15A8 8 0 1 1 10 4a6.5 6.5 0 0 0 9 11z', map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14', book: 'M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14', hp: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z', hand: 'M9 4h9a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 7v13h10', range: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6', dist: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', round: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2', ppl: 'M9 5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5.5a3 3 0 0 1 0 6M18 14.5c2.3.8 3.5 2.7 3.5 5.5', skill: 'M12 3l2.6 5.8 6.4.7-4.8 4.2 1.4 6.3L12 16.8 6.4 20l1.4-6.3L3 9.5l6.4-.7z', mark: 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01', sword: 'M20 4L9 15M20 4h-4l-8 8M20 4v4l-8 8M5 12l7 7M8 16l-4 4', out: 'M4 11a8 8 0 1 1 16 0c0 2.6-1.2 4.2-3 5v4H7v-4c-1.8-.8-3-2.4-3-5zM9 10v2M15 10v2M12 17v3', flip: 'M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5', bolt: 'M13 2L5 13h6l-1 9 8-12h-6z', draw: 'M12 3v11M7 9.5l5 5 5-5M4 20h16', play: 'M12 21V9M7 13.5l5-5 5 5M4 4h16', drop: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', tap: 'M6 3l12 10h-6l3 7-3 1-3-7-3 3z', dice: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01', find: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21', key: 'M3 6h18v12H3zM7 10h.01M12 10h.01M17 10h.01M8 14h8', ok: 'M4 12l5 6L20 6', no: 'M5 5l14 14M19 5L5 19', log: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4'};
 const ic = k => `<svg class="ic i-${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IP[k]}"/></svg>`;
 const mark = (k, x = '') => `<span class="mk ${x}">${ART.mark(k)}</span>`, fc = p => `<span class="fc" style="--f:${FAC[p.h.fac]}">${ART.face(p.h.id)}</span>`;
 /* 身份目标画成图：打叉的是要击倒的，打勾的是要保住的 */
@@ -58,12 +58,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 $('scene').innerHTML = `<div>${ART.scene()}<i></i><i></i><i></i></div>`;
 /* 首页先出来，再在空闲时备好后面要用的图；离开屏幕的角色图滚到才取 */
 for (const [id, k] of [['btnRules', 'book'], ['btnWorld', 'map'], ['btnHeroes', 'ppl'], ['btnCards', 'hand']]) $(id).insertAdjacentHTML('afterbegin', ic(k));
-/* 首页的一把角色牌：每次打开随机五名，职业尽量不同，点开看完整角色牌 */
+/* 首页的五张角色牌：每次打开随机五名，职业尽量不同。中间一张是主角，过几秒换下一位；点两边的换到中间，点中间的看完整角色牌 */
+let fanAt = 0, fanT = 0;
 function fan() {
   const l = HERO_IDS.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; }
   const one = l.filter((x, i) => l.findIndex(y => HEROES[y].fac === HEROES[x].fac) === i), five = [...one, ...l.filter(x => !one.includes(x))].slice(0, 5); // 先每个职业各一名
-  $('fan').innerHTML = five.map((id, i) => `<button class="hero" data-h="${id}" aria-label="${HEROES[id].n}" style="--f:${FAC[HEROES[id].fac]};--i:${i - 2};--k:${Math.abs(i - 2)}">${ART.thumb(id).replace(' loading="lazy"', '')}${faceHTML(HEROES[id])}</button>`).join('');
-  for (const b of $('fan').children) b.onclick = () => { sel1 = b.dataset.h; fac = word = $('find').value = ''; browse(); };
+  $('fan').innerHTML = five.map(id => `<button class="fcard" data-id="${id}" style="--f:${FAC[HEROES[id].fac]}"><img src="${ART.src('h-' + id)}" alt="">${faceHTML(HEROES[id])}<q>${HEROES[id].line}</q></button>`).join('');
+  const F = $('fan'), n = five.length; let x0 = null, slid = false;
+  [...F.children].forEach((b, i) => { b.onclick = () => { if (slid) { slid = false; return; } if (i !== fanAt) { turn(i); return; } sel1 = b.dataset.id; fac = word = $('find').value = ''; browse(); }; });
+  /* 整张立绘比较大，轮到中间才取；下一位的提前取好 */
+  const big = b => { if (b.dataset.big) return; b.dataset.big = 1; const m = new Image(); m.alt = ''; m.className = 'big'; m.onload = () => b.firstChild.after(m); m.src = ART.src('f-' + b.dataset.id); };
+  const turn = k => { fanAt = (k + n) % n; [...F.children].forEach((b, i) => { const d = (i - fanAt + n + 2) % n - 2, h = HEROES[b.dataset.id]; b.style.setProperty('--i', d); b.style.setProperty('--k', Math.abs(d)); b.classList.toggle('on', !d); b.inert = Math.abs(d) > 1; b.setAttribute('aria-label', d ? `换成${h.n}` : `看${h.n}的角色牌`); }); big(F.children[fanAt]); wait(900).then(() => big(F.children[(fanAt + 1) % n])); clearInterval(fanT); fanT = setInterval(() => { if (!$('home').hidden && !document.hidden && !F.matches(':hover, :focus-within') && !matchMedia('(prefers-reduced-motion:reduce)').matches) turn(fanAt + 1); }, 6000); };
+  F.onpointerdown = e => { x0 = e.clientX; slid = false; }; F.onpointercancel = () => { x0 = null; };
+  F.onpointerup = e => { const dx = x0 === null ? 0 : e.clientX - x0; x0 = null; if (Math.abs(dx) > 30) { slid = true; turn(fanAt + (dx < 0 ? 1 : -1)); setTimeout(() => { slid = false; }, 60); } };
+  turn(0);
 }
 addEventListener('load', () => {
   wait(1200).then(lore).catch(() => {}); wait(2000).then(SND.load).catch(() => {});
@@ -73,9 +81,13 @@ addEventListener('load', () => {
     await wait(4000); const c = await caches.open('cdy'), l = [...new Set(performance.getEntriesByType('resource').map(e => e.name))].filter(u => u.startsWith(location.origin) && u.includes('?v=')); for (const u of l) if (!await c.match(u)) await c.add(u).catch(() => {});
   }).catch(() => {});
 });
+/* 选身份时，下面一行直接写出这个身份要做什么 */
+const aim = r => { $('aim').innerHTML = r ? `<b>${ROLES[r].n}</b>${ROLES[r].goal}` : '<b>随机</b>开局发一个身份，只有掌灯人公开'; };
 function home() {
-  show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').innerHTML = n ? `已玩 <b>${n}</b> 局，胜 <b>${w}</b> 局` : '第一次玩？先花两分钟看玩法说明。'; $('btnRules').classList.toggle('new', !n);
-  for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); }; }
+  show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').hidden = !n; $('rec').innerHTML = `${n} 局 <b>${w}</b> 胜`; $('btnRules').classList.toggle('new', !n); setBtns();
+  for (const [id, k] of [['optN', 'n'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); };
+    if (k === 'role') { b.lastChild.textContent = v ? `${CD.SETUPS[opt.n].filter(x => x === v).length} 名` : '都可能'; b.onpointerenter = e => { if (e.pointerType === 'mouse') aim(v); }; b.onpointerleave = () => aim(opt.role); } }
+  aim(opt.role);
 }
 /* 选将：先发身份，再从候选里选一名（规则在 engine.js 的 CD.draft）。左边是候选，右边是整张角色牌。
    deals 记着还没开打的发牌，返回再进来还是同一批，不能靠反复进出换候选 */
@@ -92,7 +104,7 @@ function draft() {
 }
 function reveal(role, n) {
   const R = ROLES[role], k = role === 'keeper', cnt = {}; for (const r of deal.roles) cnt[r] = (cnt[r] || 0) + 1; const hint = (i, t) => `<p class="hint">${ic(i)}<span>${t}</span></p>`;
-  modal(`<div class="rv" style="--c:${RCOL[role]}"><div class="rvp">${mark(role, 'huge')}</div><div class="rvb"><em>你的身份</em><h2>${R.n}</h2><p class="lead">${R.goal}。</p>${goal(role)}${hint('ppl', k ? `你先从${NUM[n]}名角色里选一名。选完亮出，其他人再各从三名里选。` : `掌灯人已经从五名里选好角色并亮出。轮到你从${NUM[n]}名里选一名。`)}${opt.n === 8 ? hint('skill', `${k ? '开局你' : '掌灯人开局'}可以「明察」一名角色：看其是不是熄灯客，所有人都能看到结果。`) : ''}${hint('eye', k ? '你的身份公开，由你先行动。其他人的身份要靠猜。' : '其他人的身份你不知道，他们也不知道你的。')}<div class="cnt">${Object.keys(ROLES).map(r => `<span class="${r === role ? 'on' : ''}">${mark(r)}${ROLES[r].n}<b>${cnt[r]}</b></span>`).join('')}</div><div class="row"><button class="ok" id="goo">去选角色</button></div></div></div>`, 'reveal', null);
+  modal(`<div class="rv" style="--c:${RCOL[role]}"><div class="rvp">${mark(role, 'huge')}</div><div class="rvb"><em>你的身份</em><h2>${R.n}</h2><p class="lead">${R.goal}。</p>${goal(role)}${rec.n ? '' : hint('ppl', k ? `你先从${NUM[n]}名角色里选一名。选完亮出，其他人再各从三名里选。` : `掌灯人已经从五名里选好角色并亮出。轮到你从${NUM[n]}名里选一名。`)}${!rec.n && opt.n === 8 ? hint('skill', `${k ? '开局你' : '掌灯人开局'}可以「明察」一名角色：看其是不是熄灯客，所有人都能看到结果。`) : ''}${rec.n ? '' : hint('eye', k ? '你的身份公开，由你先行动。其他人的身份要靠猜。' : '其他人的身份你不知道，他们也不知道你的。')}<div class="cnt">${Object.keys(ROLES).map(r => `<span class="${r === role ? 'on' : ''}">${mark(r)}${ROLES[r].n}<b>${cnt[r]}</b></span>`).join('')}</div><div class="row"><button class="ok" id="goo">去选角色</button></div></div></div>`, 'reveal', null);
   $('goo').onclick = close; $('goo').focus({preventScroll: true});
 }
 /* 全部角色：按职业筛，或搜名字、技能 */
@@ -249,9 +261,9 @@ function menu() {
   bindVol($('sheet')); $('m1').onclick = () => { close(); $('btnAuto').onclick(); }; $('m2').onclick = logs; $('m3').onclick = rules;
 }
 $('btnMore').onclick = menu;
-const setBtns = () => { $('btnAuto').textContent = auto ? '托管中' : '托管'; $('btnSpeed').textContent = SPEED[opt.speed][0]; $('btnSound').textContent = opt.sound ? '声音开' : '声音关'; $('btnAuto').className = auto ? 'on' : ''; $('btnAuto').setAttribute('aria-pressed', auto); };
+const setBtns = () => { $('btnAuto').textContent = auto ? '托管中' : '托管'; $('btnSpeed').textContent = SPEED[opt.speed][0]; $('btnSound').textContent = opt.sound ? '声音开' : '声音关'; $('btnMute').innerHTML = ic(opt.sound ? 'on' : 'off'); $('btnMute').setAttribute('aria-label', opt.sound ? '关声音' : '开声音'); $('btnAuto').className = auto ? 'on' : ''; $('btnAuto').setAttribute('aria-pressed', auto); };
 $('btnSpeed').onclick = () => { opt.speed = (opt.speed + 1) % 3; store.set('opt', opt); setBtns(); };
-$('btnSound').onclick = () => { opt.sound = !opt.sound; SND.init(); SND.set(opt.sound); store.set('opt', opt); setBtns(); };
+$('btnMute').onclick = $('btnSound').onclick = () => { opt.sound = !opt.sound; SND.init(); SND.set(opt.sound); store.set('opt', opt); setBtns(); };
 $('btnAuto').onclick = () => { auto = !auto; setBtns(); if (auto && req) answer(req.ai ? req.ai() : req.none ?? null); };
 
 /* ---------- 开局 ---------- */
