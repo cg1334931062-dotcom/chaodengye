@@ -1,6 +1,6 @@
 /* 一个房间：等人、选角色、打一局、回到等人。规则全在这里跑（js/engine.js），每名玩家只收到自己能看的（js/net.js）。
    不碰网络：conn 是任何带 send(对象) 的东西，index.js 接 WebSocket，测试里接假的 */
-require('../js/engine.js'); require('../js/heroes.js'); require('../js/think.js'); const CD = require('../js/net.js'), {randomInt, randomBytes} = require('crypto');
+require('../js/engine.js'); require('../js/heroes.js'); require('../js/think.js'); require('../js/why.js'); const CD = require('../js/net.js'), {randomInt, randomBytes} = require('crypto');
 CD.THINK.ms = 500; // 困难档每步最多想多久。几个房间共用一个线程，想的时候会不断让出来
 const GRACE = 1500, AWAY = 10000, EMPTY = 5 * 60000; // 网络来回的宽限；掉线多久后由电脑接手；没人在线多久后关房间
 const rand = () => randomInt(2 ** 32) / 2 ** 32, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -65,8 +65,8 @@ class Room {
   picked(i) { const D = this.D; if (i === D.lord || D.heroes.every((h, j) => h || !this.owner(j))) this.pickNext(); else { const m = this.owner(i); if (m) this.askPick(m); } }
 
   async play() {
-    this.state = 'play'; const D = this.D, G = this.G = new CD.Game({roles: D.roles, heroes: D.heroes, human: this.men.map(m => m.seat), hard: this.hard, rand}); this.logs = [];
-    G.io = {ask: (p, r) => this.ask(p, r), ev: e => this.ev(e), log: (s, c) => { this.logs.push([s, c || '', G.round]); }};
+    this.state = 'play'; const D = this.D, G = this.G = new CD.Game({roles: D.roles, heroes: D.heroes, human: this.men.map(m => m.seat), hard: this.hard, why: true, rand}); this.logs = [];
+    G.io = {ask: (p, r) => this.ask(p, r), ev: e => this.ev(e), log: (s, c, l) => { this.logs.push(l); } /* 这里没有决策依据，那些只留在 G.logs 里 */};
     this.lobby(); for (const m of this.men) this.open(m); await G.run(); if (this.closed) return;
     this.G = null; this.state = 'lobby'; for (const m of this.men.slice()) { m.seat = -1; m.auto = false; if (!m.conn) this.leave(m); } if (!this.closed) this.lobby();
   }
@@ -75,6 +75,8 @@ class Room {
   news(m, e) { const o = {k: 'ev', v: CD.diff(m.sent, CD.view(this.G, m.seat))}; if (m.log < this.logs.length) { o.l = this.logs.slice(m.log); m.log = this.logs.length; } if (e) o.e = e; this.send(m, o); }
   async ev(e) {
     if (this.closed) return; if (!this.live) await new Promise(r => { this.wake = r; }); if (this.closed) return;
+    /* 打完了，把带决策依据的完整记录补发给大家。没打完绝不发：里面有别人的手牌和身份 */
+    if (e.t === 'over') { const l = this.G.logs.slice(-3000); for (const m of this.men) if (m.conn) { this.send(m, {k: 'book', l}); m.log = this.logs.length; } }
     const o = CD.pack(e); for (const m of this.men) if (m.conn) this.news(m, o);
     const G = this.G, P = CD.PACE; let ms = P[e.t] || 0; if (e.t === 'use') ms = e.resp ? P.resp : e.ts.some(t => t !== e.p) ? P.use : P.solo; if (e.t === 'turn') ms = P.mine; if (e.t === 'take' && !e.left) ms += 900;
     if (!this.men.some(m => m.conn && G.ps[m.seat].alive)) { ms *= .35; G.hard = false; } /* 真人都出局了，加快打完 */ else G.hard = this.hard; if (ms && e.t !== 'over') await sleep(this.ms(ms));

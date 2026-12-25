@@ -8,6 +8,8 @@ class Fake {
   get(d) {
     const {R} = this; if (d.k === 'in') this.token = d.token; if (d.k === 'kick') this.kicked = d.why; if (d.k === 'draft' && !d.mine && d.opts) setImmediate(() => R.pick(this.man, this.o.lazy ? 'x' : rnd(d.opts)));
     if (d.k === 'play') { this.seat = d.seat; this.G = CD.board(d.heroes); CD.patch(this.G, d.v); this.check(d); } if (d.k === 'ev') { CD.patch(this.G, d.v); if (d.e) CD.unpack(d.e, this.G); this.check(d); if (d.e?.t === 'over') this.over = this.G.over; }
+    if (d.k === 'book') { if (!this.R.G?.over) bad.push('没打完就发了决策依据'); this.book = d.l.some(l => l.cls === 'why') || !this.R.G?.logs.some(l => l.cls === 'why'); /* 全是真人的局没有电脑的决定 */ } else if ([...(d.l || []), ...(d.logs || [])].some(l => l.cls === 'why')) bad.push('消息里夹带了决策依据');
+    if (d.e?.t === 'over' && !this.book) bad.push('打完没收到决策依据');
     if (d.k === 'ask') { this.asks++; this.ask = d; setImmediate(() => this.reply(d)); }
   }
   /* 对照服务器上的真对局：收到的牌里，不能有别人手里或牌堆里的 */
