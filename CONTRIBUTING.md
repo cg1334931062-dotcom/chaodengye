@@ -44,10 +44,11 @@ flowchart LR
 | --- | --- |
 | 任何代码 | `node test/rules.js` |
 | 规则、技能、电脑打法 | `node test/sim.js 300 8`，后面可以加角色 id，让其每局都上场 |
+| 联机，或技能让牌、标记留在角色身上 | 在 `online` 分支上先 `(cd server && npm ci)`，再 `node test/room.js 40` 和 `node test/online.js 3` |
 | 音效，或加了新牌、新角色 | `node test/sound.js` |
 | 界面，或加了新角色 | `node test/browser.js 5`，自动随机点完 5 局，查报错和卡住 |
 
-前三种只要有 Node.js。界面测试还要先装一次 Playwright：
+`browser.js` 和 `online.js` 要用浏览器，先装一次 Playwright；其余的只要有 Node.js：
 
 ```sh
 npm install --no-save playwright
@@ -57,6 +58,7 @@ npx playwright install chromium
 ### 提 PR 之前
 
 - 一个 PR 只做一件事。
+- 改联机的 PR 提到 `online` 分支，其他的提到 `main`。
 - 改了规则或技能，在 `test/rules.js` 里补一条测试。
 - 改了界面，附上电脑和手机两种宽度的截图；能的话在 Safari 里也看一眼。
 - 不用管字体和文件指纹：`build-font.sh` 和 `stamp.sh` 由维护者上线时跑。新用到的字在那之前可能显示成别的字体，属于正常。

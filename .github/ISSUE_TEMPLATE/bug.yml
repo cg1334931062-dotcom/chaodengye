@@ -26,3 +26,10 @@ body:
       placeholder: iPhone，Safari
     validations:
       required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 单人还是联机
+      options: [单人, 联机]
+    validations:
+      required: true
