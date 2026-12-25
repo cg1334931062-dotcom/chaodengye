@@ -44,6 +44,7 @@ flowchart LR
 | --- | --- |
 | 任何代码 | `node test/rules.js` |
 | 规则、技能、电脑打法 | `node test/sim.js 300 8`，后面可以加角色 id，让其每局都上场 |
+| 联机，或技能让牌、标记留在角色身上 | 先 `cd server && npm ci`，再 `node test/room.js 40` 和 `node test/online.js 3` |
 | 音效，或加了新牌、新角色 | `node test/sound.js` |
 | 界面，或加了新角色 | `node test/browser.js 5`，自动随机点完 5 局，查报错和卡住 |
 

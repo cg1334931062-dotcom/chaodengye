@@ -74,7 +74,7 @@ add('xiaying', '夏萤', '捕萤之人', '刺', '033', 4, '亮着的，都是我
 ]);
 
 /* 「忘忧」牌：放在谁那里，谁就能把它当【暖汤】用 */
-const JOY = {id: 'joy', n: '忘忧牌', tag: '状态', d: '你可以移去一张“忘忧”，视为使用一张【暖汤】。', badge: p => p.m.joy ? ['忘忧', p.m.joy.length] : null,
+const JOY = CD.JOY = {id: 'joy', n: '忘忧牌', tag: '状态', d: '你可以移去一张“忘忧”，视为使用一张【暖汤】。', badge: p => p.m.joy ? ['忘忧', p.m.joy.length] : null,
   act: {why: (G, p) => p.m.joy ? '体力是满的' : '没有“忘忧”', can: (G, p) => p.m.joy && p.hp < p.max, async run(G, p) { G.dropJoy(p, p.m.joy[0]); await G.skill(p, '忘忧', '移去一张“忘忧”，视为使用【暖汤】'); await G.heal(p, 1); }, ai: (G, p) => p.hp <= 2 && {score: 87}}};
 add('wenbo', '温伯', '巷尾粥铺', '辅', '039', 3, '欠的不是钱，是人情。', [
   {id: 'debt', n: '胡笳', tag: '主动', d: '出牌阶段限一次，你可以弃置X张手牌，令一名你攻击范围内的其他角色选择一项：①交给你一张装备牌；②失去1点体力；③弃置一张手牌并令其攻击范围内的一名其他角色（你除外）重复此流程（X为正整数，至多重复X次，每名角色限一次）。',

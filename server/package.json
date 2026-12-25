@@ -1,0 +1,9 @@
+{
+  "name": "chaodengye-server",
+  "private": true,
+  "description": "《潮灯夜》联机服务：发网页，管房间",
+  "main": "index.js",
+  "scripts": {"start": "node index.js"},
+  "engines": {"node": ">=20"},
+  "dependencies": {"ws": "^8.18.0"}
+}

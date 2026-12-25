@@ -65,13 +65,13 @@ CD.SETUPS = {
 };
 
 /* 选将：先发身份。掌灯人从 5 名里选 1 名并亮出，没选中的放回去；其他人再各从 3 名里选 1 名，候选互不重复。
-   roles 按座位排，R 是随机函数。返回 {opts 各座位的候选, heroes 各座位选定的, take(座位, id), auto() 让还没选的电脑都选好} */
+   roles 按座位排，R 是随机函数。返回 {opts 各座位的候选, heroes 各座位选定的, take(座位, id), auto(座位或一组座位) 除了这些座位，让还没选的都由电脑选好} */
 CD.draft = function (roles, R = Math.random) {
   const mix = a => { for (let i = a.length - 1; i > 0; i--) { const j = R() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }, k = roles.indexOf('keeper'), pool = mix(CD.HERO_IDS.slice());
   const d = {roles, lord: k, opts: roles.map(() => null), heroes: roles.map(() => null), take(i, id) {
     if (!d.opts[i]?.includes(id)) throw Error('不在候选里：' + id); d.heroes[i] = id; if (i !== k) return;
     const left = mix(pool.filter(x => x !== id)), n = Math.min(3, left.length / (roles.length - 1) | 0); roles.forEach((_, j) => { if (j !== k) d.opts[j] = left.splice(0, n); });
-  }, auto(but = -1) { for (const i of [k, ...roles.keys()]) if (i !== but && !d.heroes[i] && d.opts[i]) d.take(i, best(roles[i], d.opts[i])); }};
+  }, auto(but = -1) { const wait = [].concat(but); for (const i of [k, ...roles.keys()]) if (!wait.includes(i) && !d.heroes[i] && d.opts[i]) d.take(i, best(roles[i], d.opts[i])); }};
   /* 电脑按 CD.FIT（各角色拿到这个身份时胜率比平均高多少个百分点，tools/fit.js 算出）来选，高的更容易被选中，不是必选 */
   const best = (r, l) => { const w = l.map(id => Math.exp((CD.FIT?.[id]?.[r] || 0) / 6)); let x = R() * w.reduce((a, b) => a + b, 0); return l[w.findIndex(v => (x -= v) < 0)] || l[0]; };
   d.opts[k] = pool.slice(0, 5); return d;
@@ -111,16 +111,16 @@ const num = (x, ...a) => typeof x === 'function' ? x(...a) : x;
 
 const isCard = x => !!x && x.id !== undefined && x.h > 0 && !!CD.KINDS[x.k];
 class Game {
-  /* o: {roles:[...], heroes:[id...], seed, human:座位或 -1, scout:false 为不发「明察」, io:{ask,ev}} */
+  /* o: {roles:[...], heroes:[id...], seed, rand:自带的随机函数（联机用，猜不出种子）, human:座位、一组座位或 -1, scout:false 为不发「明察」, io:{ask,ev}} */
   constructor(o) {
-    this.R = rng(o.seed ?? (Math.random() * 1e9)); this.io = o.io || {};
+    this.R = o.rand || rng(o.seed ?? (Math.random() * 1e9)); const men = [].concat(o.human); this.io = o.io || {};
     this.deck = this.shuffle(CD.makeDeck()); this.disc = []; this.round = 0; this.turnNo = 0; this.over = null; this.cur = null;
     this.logs = [];
     this.ps = o.heroes.map((id, i) => {
       const h = CD.HEROES[id], lord = o.roles[i] === 'keeper', plus = lord ? 1 : 0;
       return {i, h, n: h.n, role: o.roles[i], shown: lord, hp: h.hp + plus, max: (h.max || h.hp) + plus, shield: 0,
         hand: [], sex: h.sex, eq: {w: null, a: null, p: null, m: null}, ban: {}, judge: [], link: false, alive: true, stun: false, sk: h.skills.slice(),
-        v: {}, r: {}, t: {}, m: {}, human: i === o.human, dealt: 0, kills: 0};
+        v: {}, r: {}, t: {}, m: {}, human: men.includes(i), dealt: 0, kills: 0};
     });
     if (o.scout !== false && this.ps.length === 8) this.ps.find(p => p.role === 'keeper').sk.unshift(SCOUT);
     this.sus = this.ps.map(p => p.role === 'keeper' ? -5 : 0);   // 公开行为推出的嫌疑：正数像熄灯客，负数像护灯使
