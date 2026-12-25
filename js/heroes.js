@@ -167,7 +167,7 @@ add('leidatong', '雷大筒', '满城烟火', '战', '049', 5, '捂耳朵。', [
       p.v.fuse = 1; await G.skill(p, '霸王', '弃置所有牌'); await G.discard(p, G.cards(p)); },
     async prevent(G, p, n) { if (p.v.fuse === 1 && p.hp + p.shield - n <= 0) { G.log(`${G.nm(p)}的「霸王」防止了伤害`); return true; } },
     afterUse(G, p, q, c) { if (p.v.fuse === 1 && q !== p && q.alive && G.cur === q && G.disc.includes(c)) { G.disc.splice(G.disc.indexOf(c), 1); (q.m.king = q.m.king || []).push(c); } }, near: (G, p, t) => t.m.king?.length || 0,
-    async turnStart(G, p) { if (p.v.fuse !== 1) return; p.v.fuse = p.v.refuse ? 0 : 2; p.v.refuse = 0; const l = G.others(p).filter(t => G.inR(p, t)); await G.skill(p, '霸王', '波及' + (l.map(t => t.n).join('、') || '无人'), l); for (const t of l) await G.damage(t, 2, p); },
+    async turnStart(G, p) { if (p.v.fuse !== 1) return; p.v.fuse = p.v.refuse ? 0 : 2; p.v.refuse = 0; const l = G.others(p).filter(t => G.inR(p, t)); await G.skill(p, '霸王', '波及' + (l.map(t => t.n).join('、') || '无人'), l); for (const t of await G.hitBy(l, p, '霸王')) await G.damage(t, 2, p); },
     badge: p => p.v.fuse === 1 ? ['霸王', '中'] : null}
 ]);
 
@@ -299,7 +299,7 @@ async function place(G, p, was, now, star, c) {
     if (star) return net >= 2 || (net >= 1 && !(f && more)) ? 3 : f && more ? 2 : 1; return face && net >= 2 ? 3 : f && more && G.R() < .6 ? 2 : 1; }, true); if (!k) return;
   if (k === 1) { await G.skill(p, nm, '摸一张牌'); await G.draw(p, 1); if (!star && p.alive && !G.over) await G.discard(p, await G.chooseCards(p, {title: '「落子」：弃置一张牌', list: G.cards(p), min: 1})); }
   if (k === 2) { const t = await G.chooseTarget(p, `「${nm}」：横置谁？`, free(), l => G.foes(p, l)[0] || l[0]); await G.skill(p, nm, `横置${t.n}`, [t]); if (!await G.spared(t, p, nm)) { t.link = true; G.harm(p, t, .5); await G.ev('mark', {p: t}); if (!star) await G.draw(t, 1); } }
-  if (k === 3) { const l = linked(); await G.skill(p, nm, '波及' + l.map(t => t.n).join('、'), l); for (const t of l) await G.damage(t, 1, p);
+  if (k === 3) { let l = linked(); await G.skill(p, nm, '波及' + l.map(t => t.n).join('、'), l); l = await G.hitBy(l, p, nm); for (const t of l) await G.damage(t, 1, p);
     if (star) for (const t of l) { if (t.alive) t.link = false; await G.ev('mark', {p: t}); } else if (p.alive) await G.turnOver(p); }
   if (star || p.v.fate || !p.alive || G.over) return; p.v.stones = (p.v.stones || 0) + 1; if (p.v.stones < 10) return;
   p.v.stones = 0; p.v.fate = 'won'; p.t.wonBy = c; p.sk = p.sk.filter(s => s.id !== 'stone'); await G.skill(p, '无悔', '使命成功，失去〖落子〗，获得〖天元〗'); await G.draw(p, 3);
@@ -449,8 +449,8 @@ add('jiazhen', '贾真', '替身戏子', '刺', '016', 3, '你问的是哪一个
       G.disc.splice(G.disc.indexOf(c), 1); (p.v.dolls ||= []).push(c); await G.skill(p, '秘操', `把${G.cn(c)}放到“傀”的最下方`); }},
   {id: 'scatter', n: '秘散', tag: '触发', d: '当其他角色使用牌或发动技能指定你为目标时，若你有“傀”，你可以令〖秘操〗失效直到你的下回合开始，获得所有“傀”，然后取消你作为此牌或技能的目标。',
     async evade(G, p, src, what) { const l = p.v.dolls, card = KINDS[what]; if (!l?.length || !await G.yes(p, `「秘散」：${src.n}的${card ? `【${card.n}】` : `「${what}」`}以你为目标。收回 ${l.length} 张“傀”并取消？「秘操」会失效到你的下回合。`, () => {
-        if (G.att(p, src) <= -.8 && !/^(hit|duel|din|tide|blaze)$/.test(what) || /^(lantern|dig|market|salve|fog|cable|borrow|storm)$/.test(what)) return false; const few = l.length <= 1, dodge = p.hand.some(c => c.k === 'dodge');
-        if (/^(hit|tide)$/.test(what)) return !dodge && (p.hp <= 2 || few); if (/^(duel|din|blaze)$/.test(what)) return p.hp <= 1 || few; return p.hp <= 1 || few && what !== 'snatch' && what !== 'toss'; })) return;
+        if (G.att(p, src) <= -.8 && !/^(hit|duel|din|tide|blaze|霸王|落子|天元)$/.test(what) || /^(lantern|dig|market|salve|fog|cable|borrow|storm)$/.test(what)) return false; const few = l.length <= 1, dodge = p.hand.some(c => c.k === 'dodge');
+        if (/^(hit|tide)$/.test(what)) return !dodge && (p.hp <= 2 || few); if (/^(duel|din|blaze)$/.test(what)) return p.hp <= 1 || few; return p.hp <= (what === '霸王' ? 2 : 1) || few && what !== 'snatch' && what !== 'toss'; })) return;
       p.v.still = 1; p.v.dolls = []; l.forEach(c => G.give(p, c)); await G.skill(p, '秘散', `收回 ${l.length} 张“傀”，不再是目标`); return true; }}
 ]);
 

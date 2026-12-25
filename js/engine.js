@@ -277,6 +277,8 @@ class Game {
   async turnOver(p, say) { p.stun = !p.stun; this.log(`${this.nm(p)}${say || (p.stun ? '翻面' : '翻回正面')}`); await this.ev('mark', {p}); if (p.alive) await this.each(p, 'turned'); }
   /* t 成为 src 的牌（写代号）或技能（写技能名）的目标时，能不能把自己从目标里去掉 */
   async spared(t, src, what) { return t !== src && t.alive && !this.over && !!await this.anyA(t, 'evade', src, what); }
+  /* 技能波及一群人时，逐个问过，返回没有取消的那些 */
+  async hitBy(l, src, what) { const r = []; for (const t of l) if (!await this.spared(t, src, what)) r.push(t); return r; }
   async dying(t, src) {
     this.log(`${this.nm(t)}濒死，等待【暖汤】`, 'dmg'); await this.ev('dying', {p: t}); await this.each(t, 'onDying');
     for (const q of this.order(this.cur?.alive ? this.cur : t)) while (t.hp <= 0 && t.alive && q.alive) {
