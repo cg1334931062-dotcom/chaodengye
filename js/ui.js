@@ -334,11 +334,13 @@ function back() { if (!base || now === base) return; const old = base.ch; act(ba
 const avatar = p => `<span class="av" data-i="${p.i}" style="--f:${FAC[p.h.fac]}"><span class="fc">${ART.face(p.h.id)}</span><em>${p === me ? '你' : p.n}</em></span>`;
 /* 开市：亮出的牌排成一行，谁拿走就在牌下标出谁 */
 const pcell = x => `<span class="pc${x.p ? ' got' : ''}${x.p === me ? ' mine' : ''}">${cardHTML(x.c)}${x.p ? `<em>${fc(x.p)}${x.p === me ? '你' : x.p.n}</em>` : '<em></em>'}</span>`;
+/* 手机屏幕矮时，台面剩的高度放不下这一行，就整行缩小，不让操作区切掉 */
+function fit() { const w = $('played').querySelector('.rw'); if (!w) return; w.style.zoom = ''; if (innerWidth > 820) return; const r = box(w), k = (box($('stage')).bottom - 3 - r.top) / r.height; if (k < 1) w.style.zoom = Math.max(.5, k).toFixed(3); }
 function act(a, again) {
   const el = $('played'); if (!a) { now = null; el.innerHTML = ''; return; }
   now = a; a.ph = G.ph; a.turn = G.turnNo; a.ch = new Map(); a.id = (act.n = (act.n || 0) + 1);
   el.innerHTML = `<p class="hl ${a.tone}">${a.head}</p><div class="rw${a.ts.length > 4 ? ' lots' : ''}${a.pool ? ' pool' : ''}">${avatar(a.src)}${a.c ? cardHTML(a.c) : `<span class="plq"${SN[a.word] ? ` data-s="${SN[a.word]}"` : ''} style="--f:${FAC[a.src.h.fac]}">${a.word}</span>`}${a.pool ? `<span class="pcs">${a.pool.map(pcell).join('')}</span>` : ''}${a.ts.length && !a.pool ? `<svg class="to ${a.tone}" viewBox="0 0 26 20" aria-hidden="true"><path d="M1 7h13V1l11 9-11 9v-6H1z"/></svg>` : ''}${a.c2 ? cardHTML(a.c2) : ''}<span class="avs">${a.pool ? '' : a.ts.map(avatar).join('')}</span><span class="rs"></span></div>`;
-  a.av = new Map([...el.querySelectorAll('.av')].map(x => [G.ps[x.dataset.i], x]));
+  fit(); a.av = new Map([...el.querySelectorAll('.av')].map(x => [G.ps[x.dataset.i], x]));
   if (again) return; const c = el.querySelectorAll('.card'); if (c[0]) enter(c[0], a.deck ? box($('clock')) : a.src === me && from ? from : seatBox(a.src)); if (c[1]) enter(c[1], seatBox(a.ts[0])); from = null;
 }
 function reply(p, c, kind, verb = '打出') { const r = $('played').querySelector('.rs'); if (!r) return; r.innerHTML = `${cardHTML(c)}<em>${p === me ? '你' : p.n}${verb}${kind && kind !== c.k ? '，当' + kn(kind) : ''}</em>`; enter(r.firstChild, p === me && from ? from : seatBox(p)); from = null; chip(p, verb, 'gold'); }
@@ -381,6 +383,7 @@ function straight(a, b, R) {
   const [p, q] = [a, b].map(x => { const r = seatBox(x); return [(r.left + r.right) / 2 - R.left, (r.top + r.bottom) / 2 - R.top]; }), n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 3) + 2;
   return Array.from({length: n + 1}, (_, i) => [p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]);
 }
+let meTop = 0;
 function drawArrows(list, still) {
   const s = $('lines'), R = box($('game')), small = innerWidth <= 820, keep = new Set(list.map(([a, b, t, id]) => `${id}-${a.i}-${b.i}-${t}`)); s.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`);
   for (const [k, g] of arrows) if (still || !keep.has(k)) { arrows.delete(k); if (still) g.remove(); else { g.classList.add('out'); setTimeout(() => g.remove(), 240); } }
@@ -535,7 +538,7 @@ function render() {
     else if (req.t === 'option') { if (req.opt) add('不发动', cancel); for (const [v, t] of req.opts) add(t, () => { SND.play('ok'); answer(v); }, 'pickone' + (/^[♥♦]$/.test(t) ? ' rd' : '')); }
     else if (req.t === 'yes') { add('不发动', cancel); add('发动', confirm, 'ok'); } else { if (req.poll) add('这张锦囊不再问', () => { mute.add(req.poll); answer([]); }); if (req.opt) add(req.t === 'targets' ? '不发动' : '不出', cancel); add('确定', confirm, 'ok', !s.ok); } } }
   const cu = $('cursor'), R = box($('game')); cu.firstChild.textContent = G.cur && G.cur !== me ? (at < 0 ? '行动中' : G.ph === 'start' || G.ph === 'finish' ? PH[at][2] : PH[at][1] + '中') : ''; cu.hidden = !(G.cur && G.cur !== me && G.cur.alive && !G.over); if (!cu.hidden) { const r = seatBox(G.cur), z = seats[G.cur.i]; Object.assign(cu.style, {left: r.left - R.left - 4 + 'px', top: r.top - R.top - 4 + 'px', width: z.offsetWidth + 8 + 'px', height: z.offsetHeight + 8 + 'px'}); }
-  drawArrows(ar); $('played').classList.toggle('old', play);
+  fit(); const y = box(seats[me.i]).top, mv = Math.abs(y - meTop) > 2; meTop = y; drawArrows(ar, mv && arrows.size > 0); /* 操作区变高变矮，自己的头像会跟着挪，箭头重画 */ $('played').classList.toggle('old', play);
   tipSync();
 }
 /* 手牌：每张牌的元素一直留着，新牌滑入，其余的牌平移让位 */
