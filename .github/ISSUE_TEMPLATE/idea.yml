@@ -1,0 +1,15 @@
+name: 建议和提问
+description: 玩法、界面、故事的想法，或者想问的事
+title: "[建议] "
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你的想法或问题
+      description: 如果是建议，说说现在哪里不方便，你希望变成什么样。
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: 截图或参考

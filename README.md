@@ -1,18 +1,90 @@
 # 潮灯夜
 
-原创单人身份卡牌游戏，在浏览器里和电脑对战。没有依赖，也不需要构建：打开 `index.html` 就能玩。
+国风身份局卡牌游戏，打开网页就能玩。每局发一个身份，只有掌灯人公开，其他人是敌是友，要看他们帮谁、打谁。
 
-- `js/engine.js` 规则引擎和电脑的判断；`js/heroes.js` 角色和技能，写法见 `docs/技能钩子.md`
-- 加新角色照 `docs/新角色流程.md` 做，工具在 `tools/`（`hero.py` 流程，`draw*.py` 出图，`shrink.py` 压缩）
-- `art/` 立绘、牌面和背景，用图像模型生成的原创图（`cards`、`marks` 是手牌和徽记的拼图，由 `tools/shrink.py` 生成，格子清单和图片指纹在 `js/assets.js`）；`js/art.js` 取图和裁切；`js/audio.js` 音乐、播放和混音，`js/sounds.js` 每种音效的合成配方（没有音频文件）；`js/world.js` 世界观和每名角色的来历；`js/ui.js` 界面
-- `node test/sim.js 3000 8`：电脑自对局，检查牌数守恒并统计胜率（第二个参数是人数，8 或 5；后面可以接角色 id，让其每局都上场）
-- `node tools/fit.js`：重算电脑选将用的表（`js/heroes.js` 里的 `CD.FIT`），加了新角色后跑一次，约一分钟
-- `node test/rules.js`：逐条核对规则和技能
-- `node test/sound.js`：查每种音效的响度、削波、彼此像不像，再跑 300 局看每个事件都有声音；后面加目录会存成 wav
-- `node test/browser.js 15`：用 Playwright 随机点按整局，查界面报错
-- 改了文字后运行 `sh build-font.sh LXGWWenKai-Medium.ttf MaShanZheng-Regular.ttf` 重新裁字
-- 发布前运行 `sh stamp.sh`，给图片、样式、脚本、字体地址加内容指纹，避免浏览器混用新旧文件
-- `sw.js` 把带指纹的文件存在浏览器里，再次打开不用重新下载；网页本身总是先取最新的
-- 界面要在 Chrome 和 Safari 两种内核里都看过：svg 一律写明宽高，Safari 不会自动按格子收窄
+**[▶ 在线试玩](https://cg1334931062-dotcom.github.io/chaodengye/)** · [提一个角色设计](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=hero.yml) · [报告问题](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=bug.yml) · [共创指南](CONTRIBUTING.md)
 
-字体裁自[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)和[马善政楷书](https://github.com/googlefonts/mashanzheng)，均按 SIL OFL 1.1 使用，协议见 `font/`。
+![首页](docs/img/home.webp)
+
+## 现在有什么
+
+- 八人局和五人局，其他座位由电脑扮演，电脑和手机浏览器都能玩
+- 28 名原创角色，每名都有自己的技能、立绘和来历
+- 38 种牌，一副牌堆 167 张
+- 一套完整的世界观：地图、十个地方、旧事，都在游戏首页的“世界故事”里
+
+多人联机在计划中，还没有开始做。
+
+| 对局 | 全部角色 |
+| --- | --- |
+| ![对局画面](docs/img/game.webp) | ![全部角色](docs/img/heroes.webp) |
+
+## 怎么算赢
+
+| 身份 | 八人局 | 五人局 | 目标 |
+| --- | --- | --- | --- |
+| 掌灯人（公开） | 1 | 1 | 除掉所有熄灯客和独行者 |
+| 护灯使 | 2 | 1 | 保护掌灯人，胜负与掌灯人相同 |
+| 熄灯客 | 4 | 2 | 击倒掌灯人 |
+| 独行者 | 1 | 1 | 先除掉其他所有人，最后击倒掌灯人 |
+
+轮到你时，依次是开始、判定、摸牌、出牌、弃牌、结束六个阶段。完整规则和每张牌的说明，在游戏里的“玩法说明”和“全部牌面”。
+
+## 一起做
+
+不会写代码也能参与。
+
+| 你想做的 | 从哪里开始 |
+| --- | --- |
+| 设计一名角色 | [填角色设计表](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=hero.yml)，写清楚技能就行，不用写代码 |
+| 报告问题 | [填问题表](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=bug.yml)，附上截图和对局记录 |
+| 提玩法、界面、故事建议 | [填建议表](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=idea.yml) |
+| 改代码、把角色写进游戏 | 看[共创指南](CONTRIBUTING.md)，里面有一个可以直接照抄的角色例子 |
+
+## 在本地运行
+
+没有依赖，也不用构建。需要 Python 3 或任何一种静态服务器：
+
+```sh
+git clone https://github.com/cg1334931062-dotcom/chaodengye.git
+cd chaodengye
+python3 -m http.server 8000
+```
+
+然后打开 <http://localhost:8000>。直接双击 `index.html` 也能玩，只是浏览器会拦住字体，字形和线上不一样。
+
+改完跑测试（需要 Node.js）：
+
+```sh
+node test/rules.js        # 逐条核对规则和技能
+node test/sim.js 300 8    # 电脑自己打 300 局八人局，查报错和牌数
+```
+
+## 代码在哪
+
+```mermaid
+flowchart LR
+  H["js/heroes.js<br>角色和技能"] --> E["js/engine.js<br>规则和电脑的判断"]
+  E <--> U["js/ui.js<br>界面"]
+  W["js/world.js<br>世界观和来历"] --> U
+  A["js/art.js 和 art/<br>图片"] --> U
+  S["js/sounds.js、js/audio.js<br>音效和音乐"] --> U
+```
+
+| 位置 | 内容 |
+| --- | --- |
+| `js/engine.js` | 规则、牌、身份，以及电脑怎么打。不碰界面，可以单独在 Node 里跑 |
+| `js/heroes.js` | 所有角色和技能，写法见[技能怎么写](docs/技能钩子.md) |
+| `js/ui.js`、`style.css` | 界面 |
+| `js/world.js` | 世界观、地图和每名角色的来历 |
+| `js/art.js`、`js/assets.js`、`art/` | 取图、裁切和图片。`assets.js` 由脚本生成，不要手改 |
+| `js/audio.js`、`js/sounds.js` | 播放、混音，以及每种音效的合成配方，没有音频文件 |
+| `sw.js` | 把图片、脚本这类文件存在浏览器里，再次打开不用重新下载 |
+| `test/` | 规则、自对局、音效、界面四种测试 |
+| `tools/` | 出图、压缩和上线用的脚本，见[新角色接入流程](docs/新角色流程.md) |
+
+## 使用和授权
+
+- 代码、美术、角色和故事还没有选定许可证。想用到别的地方，请先[开一个 issue](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=idea.yml) 问一声。
+- 立绘、牌面和风景图由图像模型生成。
+- 字体裁自[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)和[马善政楷书](https://github.com/googlefonts/mashanzheng)，均按 SIL OFL 1.1 使用，协议见 `font/`。

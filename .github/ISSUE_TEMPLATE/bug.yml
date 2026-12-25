@@ -1,0 +1,28 @@
+name: 报告问题
+description: 报错、卡住、结算不对、画面错乱
+title: "[问题] "
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 当时在做什么，看到了什么，你觉得应该是什么样。
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 截图和对局记录
+      description: 对局记录在对局画面右上角的“记录”里（手机上在“更多”里找），把出问题前后的几行截下来。
+  - type: input
+    id: hero
+    attributes:
+      label: 相关的角色或牌
+      placeholder: 阿絮「绽放」
+  - type: input
+    id: env
+    attributes:
+      label: 设备和浏览器
+      placeholder: iPhone，Safari
+    validations:
+      required: true

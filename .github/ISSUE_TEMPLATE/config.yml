@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 共创指南
+    url: https://github.com/cg1334931062-dotcom/chaodengye/blob/main/CONTRIBUTING.md
+    about: 角色怎么设计、代码怎么改、测试怎么跑

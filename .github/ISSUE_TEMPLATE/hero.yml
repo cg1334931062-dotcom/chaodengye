@@ -1,0 +1,49 @@
+name: 角色设计
+description: 设计一名新角色，不用写代码
+title: "[角色] "
+body:
+  - type: markdown
+    attributes:
+      value: 请写原创的名字和故事，不要用现成游戏、动漫、小说里的角色。
+  - type: input
+    id: name
+    attributes:
+      label: 名字和称号
+      placeholder: 阿絮，巷口风筝匠
+    validations:
+      required: true
+  - type: dropdown
+    id: job
+    attributes:
+      label: 职业
+      options: [法, 刺, 战, 射, 辅, 坦]
+    validations:
+      required: true
+  - type: input
+    id: hp
+    attributes:
+      label: 体力
+      description: 现有角色多为 3 或 4。体力上限不同时也写上。
+      placeholder: "4"
+    validations:
+      required: true
+  - type: textarea
+    id: skills
+    attributes:
+      label: 技能
+      description: 写明什么时候发动、能不能不发动、付出什么、得到什么、多久能用一次。牌名用游戏里的。
+      placeholder: |
+        拾潮：当你受到伤害后，你可以摸一张牌。
+        技能名：技能说明。
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要的玩法感觉
+      description: 这名角色好玩在哪里，适合怎么打。技能要调整时会照着这个意思改。
+  - type: textarea
+    id: story
+    attributes:
+      label: 台词、外形和来历
+      description: 都可以先空着。
