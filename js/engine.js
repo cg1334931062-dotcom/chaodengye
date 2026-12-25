@@ -111,10 +111,10 @@ const num = (x, ...a) => typeof x === 'function' ? x(...a) : x;
 
 const isCard = x => !!x && x.id !== undefined && x.h > 0 && !!CD.KINDS[x.k];
 class Game {
-  /* o: {roles:[...], heroes:[id...], seed, human:座位或 -1, scout:false 为不发「明察」, io:{ask,ev}} */
+  /* o: {roles:[...], heroes:[id...], seed, human:座位或 -1, scout:false 为不发「明察」, hard:true 为电脑用困难打法（js/think.js）, io:{ask,ev}} */
   constructor(o) {
     this.R = rng(o.seed ?? (Math.random() * 1e9)); this.io = o.io || {};
-    this.deck = this.shuffle(CD.makeDeck()); this.disc = []; this.round = 0; this.turnNo = 0; this.over = null; this.cur = null;
+    this.deck = this.shuffle(CD.makeDeck()); this.disc = []; this.round = 0; this.turnNo = 0; this.over = null; this.cur = null; this.hard = !!o.hard;
     this.logs = [];
     this.ps = o.heroes.map((id, i) => {
       const h = CD.HEROES[id], lord = o.roles[i] === 'keeper', plus = lord ? 1 : 0;
@@ -456,7 +456,7 @@ class Game {
   async play(p) {
     await this.all('seePlay', p); await this.each(p, 'playStart');
     for (let i = 0; i < 60 && p.alive && !this.over; i++) {
-      const a = await this.ask(p, {t: 'play', ai: () => this.aiPlay(p), none: null}); if (!a || a.end) break;
+      const a = await this.ask(p, {t: 'play', ai: () => this.hard ? CD.think(this, p) : this.aiPlay(p), none: null}); if (!a || a.end) break;
       if (a.skill) { const s = this.actives(p).find(s => s.id === a.skill); if (s && this.skillOk(p, s)) await s.act.run(this, p, a.cards || [], a.targets || []); }
       else { const sp = this.spec(p, a.card); if (p.hand.includes(a.card) && this.usable(p, a.card)) await this.use(p, a.card, sp.auto ? sp.list : a.targets); else break; }
       await this.ev('idle');
@@ -480,6 +480,10 @@ class Game {
       if (away) this.disc.push(c); }
     if (!p.alive || this.over) return;
     this.ph = 'draw'; if (!noDraw) await this.draw(p, 2 + this.sum(p, 'drawN')); if (!skip && p.alive && !this.over) { this.ph = 'play'; await this.play(p); }
+    await this.after(p);
+  }
+  /* 出牌阶段之后：弃牌阶段、结束阶段 */
+  async after(p) {
     if (!p.alive || this.over) return;
     this.ph = 'drop'; let n = 0; if (!this.any(p, 'noDiscard')) await this.each(p, 'preDiscard'); if (!p.alive || this.over) return; this.inDiscard = true; if (!this.any(p, 'noDiscard')) { n = Math.max(0, p.hand.length - this.handLimit(p)); if (n) await this.discard(p, await this.chooseCards(p, {title: `手牌超过上限，弃 ${n} 张`, list: p.hand, min: n, max: n, ai: () => this.cheap(p, p.hand).slice(0, n)})); }
     this.inDiscard = false; if (!p.alive || this.over) return; await this.each(p, 'afterDiscard', n); if (!p.alive || this.over) return;

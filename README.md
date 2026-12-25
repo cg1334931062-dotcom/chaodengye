@@ -83,7 +83,8 @@ cd server && npm ci && node index.js    # 打开 http://127.0.0.1:8080
 
 ```mermaid
 flowchart LR
-  H["js/heroes.js<br>角色和技能"] --> E["js/engine.js<br>规则和电脑的判断"]
+  H["js/heroes.js<br>角色和技能"] --> E["js/engine.js<br>规则和普通档电脑"]
+  T["js/think.js<br>困难档电脑"] <--> E
   E <--> U["js/ui.js<br>界面"]
   W["js/world.js<br>世界观和来历"] --> U
   A["js/art.js 和 art/<br>图片"] --> U
@@ -92,7 +93,8 @@ flowchart LR
 
 | 位置 | 内容 |
 | --- | --- |
-| `js/engine.js` | 规则、牌、身份，以及电脑怎么打。不碰界面，可以单独在 Node 里跑 |
+| `js/engine.js` | 规则、牌、身份，以及普通档电脑怎么打。不碰界面，可以单独在 Node 里跑 |
+| `js/think.js` | 困难档电脑：出牌前先试打几遍，挑结果最好的。看不到的牌和身份随机补上，不偷看 |
 | `js/heroes.js` | 所有角色和技能，写法见[技能怎么写](docs/技能钩子.md) |
 | `js/ui.js`、`style.css` | 界面 |
 | `js/net.js`、`js/online.js` | 联机：谁能看到什么、建房和重连的界面。在 `online` 分支 |

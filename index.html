@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 8q24 0 24 22T32 54 8 30 32 8z' fill='%23e2572f'/%3E%3Cpath d='M23 4h18v7H23zM23 51h18v7H23z' fill='%23e3b34d'/%3E%3Ccircle cx='32' cy='30' r='9' fill='%23ffe59a'/%3E%3C/svg%3E">
 <link rel="preload" as="image" href="art/bg.webp?v=34d97d" fetchpriority="high"><link rel="preload" as="font" type="font/woff2" href="font/deng.woff2?v=8ce9215a" crossorigin>
-<link rel="stylesheet" href="style.css?v=ca858db6">
+<link rel="stylesheet" href="style.css?v=0ca3ca8d">
 <link id="voices" rel="alternate" type="text/javascript" href="js/sounds.js?v=f2cbb114">
 <link id="lore" rel="alternate" type="text/javascript" href="js/world.js?v=7a791cda">
 </head>
@@ -21,7 +21,7 @@
   <div class="corner"><p id="rec" hidden></p><button id="btnMute"></button></div>
   <div id="fan" role="group" aria-label="部分角色"></div>
   <div class="menu">
-    <div class="opt" role="group" aria-label="人数"><span>人数</span><div class="seg" id="optN"><button data-v="8">八人局</button><button data-v="5">五人局</button></div></div>
+    <div class="opt duo"><span>人数</span><div class="seg" id="optN" role="group" aria-label="人数"><button data-v="8">八人局</button><button data-v="5">五人局</button></div><span>电脑</span><div class="seg" id="optH" role="group" aria-label="电脑的水平"><button data-v="">普通</button><button data-v="1">困难</button></div></div>
     <div class="opt" role="group" aria-label="你的身份"><span>你的身份</span><div class="roles" id="optR"><button data-v=""><span class="mk"></span><b>随机</b><em></em></button><button data-v="keeper"><span class="mk"></span><b>掌灯人</b><em></em></button><button data-v="guard"><span class="mk"></span><b>护灯使</b><em></em></button><button data-v="snuff"><span class="mk"></span><b>熄灯客</b><em></em></button><button data-v="loner"><span class="mk"></span><b>独行者</b><em></em></button></div><p id="aim" aria-live="polite"></p></div>
     <button class="go" id="btnPick">开始一局</button>
     <nav><button id="btnRules">玩法说明</button><button id="btnWorld">世界故事</button><button id="btnHeroes">全部角色</button><button id="btnCards">全部牌面</button></nav>
@@ -48,6 +48,6 @@
 </main>
 <div id="upright" role="alert"><svg width="112" height="112" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8a1.5 1.5 0 0 1 1.5 1.5v14A1.5 1.5 0 0 1 16 22H8a1.5 1.5 0 0 1-1.5-1.5v-14A1.5 1.5 0 0 1 8 5zM10.5 19.5h3M2.5 9A9.5 9.5 0 0 1 9 1.8M9 1.8L6.4 1.4M9 1.8L7.7 4"/></svg><p>请把手机竖过来玩</p></div>
 <div id="modal" hidden><div class="sheet" role="dialog" aria-modal="true"><div id="sheet"></div></div></div>
-<script src="js/engine.js?v=85455ae1"></script><script src="js/heroes.js?v=ae4d35b2"></script><script src="js/assets.js?v=f41a9e5c"></script><script src="js/art.js?v=273f2f5e"></script><script src="js/audio.js?v=7fd3bb6e"></script><script src="js/ui.js?v=f7948b7a"></script>
+<script src="js/engine.js?v=461c1044"></script><script src="js/heroes.js?v=ae4d35b2"></script><script src="js/think.js?v=c4fde3a8"></script><script src="js/assets.js?v=f41a9e5c"></script><script src="js/art.js?v=273f2f5e"></script><script src="js/audio.js?v=7fd3bb6e"></script><script src="js/ui.js?v=91afe3da"></script>
 </body>
 </html>
