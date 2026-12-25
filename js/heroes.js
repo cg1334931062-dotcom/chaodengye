@@ -151,9 +151,12 @@ add('shigong', '石拱', '抬锚汉子', '辅', '048', 4, '站我后头，浪打
       const t = await G.chooseTarget(p, '「守护」：令谁也获得 1 点护盾？', l, () => pal() || l[0]); if (!t) return;
       await G.skill(p, '守护', '', [t]); await G.discard(p, cs); G.help(p, t, .8); await G.addShield(p, 1); await G.addShield(t, 1); if (G.has(p, 'heave')) cap(p, 'force', 4);
     }},
-  {id: 'heave', tank: ['force', 4], n: '狂兽', tag: '蓄力技', d: '蓄力技（0/4），当你造成伤害、受到伤害或发动〖守护〗后，你获得1点蓄力点。出牌阶段限一次，你可以消耗4点蓄力点，将护盾值增加至3点，本阶段你使用【突袭】无距离限制且可多使用一张【突袭】。',
+  {id: 'heave', tank: ['force', 4], n: '狂兽', tag: '蓄力技', d: '蓄力技（0/4），当你造成伤害、受到伤害或发动〖守护〗后，你获得1点蓄力点。出牌阶段限一次，你可以消耗4点蓄力点，将护盾值增加至3点，本阶段你使用【突袭】无距离限制且可多使用一张【突袭】，并于此阶段结束时将角色牌翻面。',
     onDeal(G, p) { cap(p, 'force', 4); }, onDamaged(G, p) { cap(p, 'force', 4); }, badge: p => ['蓄力', p.v.force || 0],
-    act: {why: (G, p) => p.t.heave ? USED : `要攒满 4 点蓄力，现在有 ${p.v.force || 0} 点`, can: (G, p) => p.v.force >= 4 && !p.t.heave, async run(G, p) { p.t.heave = 1; p.v.force = 0; await G.skill(p, '狂兽'); await G.addShield(p, 3, Math.max(3, p.shield)); p.t.far = 1; p.t.moreHit = (p.t.moreHit || 0) + 1; }, ai: () => ({score: 57})}}
+    act: {why: (G, p) => p.t.heave ? USED : `要攒满 4 点蓄力，现在有 ${p.v.force || 0} 点`, can: (G, p) => p.v.force >= 4 && !p.t.heave, async run(G, p) { p.t.heave = 1; p.v.force = 0; await G.skill(p, '狂兽'); await G.addShield(p, 3, Math.max(3, p.shield)); p.t.far = 1; p.t.moreHit = (p.t.moreHit || 0) + 1; },
+      /* 代价是跳过下个回合：手里有突袭可打，或者快撑不住了才用 */
+      ai: (G, p) => (p.hp + p.shield <= 2 || p.hand.some(c => G.kind(p, c) === 'hit') && prey(G, p, any(G, p)).length) && {score: 57}},
+    async playEnd(G, p) { if (!p.t.heave) return; p.stun = !p.stun; G.log(`${G.nm(p)}翻面`); await G.ev('mark', {p}); }}
 ]);
 
 add('leidatong', '雷大筒', '满城烟火', '战', '049', 5, '捂耳朵。', [
@@ -231,9 +234,9 @@ add('songxiao', '宋箫', '潮上箫声', '法', '030', 3, '一曲吹完，船�
 ]);
 
 add('ruanxiang', '阮香', '胭脂巷主', '法', '031', 3, '试试这一盒，只收你一点点。', [
-  {id: 'charm', n: '魅力', tag: '主动', d: '出牌阶段限一次，你可以交给一名其他角色一张手牌，令其选择一项：\n①本阶段其不能响应你对其使用的下一张【突袭】；\n②令你获得其两张牌。',
+  {id: 'charm', n: '魅力', tag: '主动', d: '出牌阶段限一次，你可以交给一名其他角色一张手牌，令其选择一项：\n①本阶段其不能响应你对其使用的下一张【突袭】；\n②令你获得其两张牌（其手牌与装备区的牌合计至少两张方可选）。',
     act: {why: (G, p) => p.t.charmed ? USED : NOCARD, can: (G, p) => !p.t.charmed && p.hand.length > 0, cards: {min: 1, max: 1, f: () => true}, targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t)},
-      async run(G, p, cs, ts) { p.t.charmed = 1; const t = ts[0]; await G.skill(p, '魅力', '交给' + t.n + '一张手牌', ts); await G.steal(t, p, cs[0]); const k = await G.choose(t, `${p.n}的「魅力」：选择一项`, [[1, `本阶段不能响应${p.n}对你的下一张【突袭】`], [2, `令${p.n}获得你的两张牌`]], () => G.att(t, p) <= -.8 ? 2 : t.hp > 2 || !G.inR(p, t) ? 1 : 2);
+      async run(G, p, cs, ts) { p.t.charmed = 1; const t = ts[0]; await G.skill(p, '魅力', '交给' + t.n + '一张手牌', ts); await G.steal(t, p, cs[0]); const k = await G.choose(t, `${p.n}的「魅力」：选择一项`, [[1, `本阶段不能响应${p.n}对你的下一张【突袭】`], ...G.cards(t).length >= 2 ? [[2, `令${p.n}获得你的两张牌`]] : []], () => G.att(t, p) <= -.8 ? 2 : t.hp > 2 || !G.inR(p, t) ? 1 : 2);
         if (k === 1) { p.t.charm = t; G.log(`${G.nm(t)}不能响应下一张【突袭】`); G.harm(p, t, .4); return; } G.harm(p, t, .4); for (let i = 0; i < 2 && G.cards(t).length && p.alive; i++) { const x = await G.pickFrom(p, t, `「魅力」：获得${t.n}的第 ${i + 1} 张牌`); await G.steal(p, t, x); } G.log(`${G.nm(p)}获得${G.nm(t)}的两张牌`); await G.ev('move', {from: t, to: p, n: 2}); },
       ai(G, p) { const t = G.foes(p, near(G, p))[0] || G.foes(p, any(G, p))[0], c = G.cheap(p, p.hand.filter(c => G.kind(p, c) !== 'hit' || p.hand.filter(x => x.k === 'hit').length > 1))[0]; return t && c && G.val(p, c) < 6 && {score: 57.5, cards: [c], targets: [t]}; }}},
   {id: 'heart', n: '失心', tag: '触发', d: '弃牌阶段开始时，若你于本回合内未造成伤害且“心”的数量小于2，你可以摸两张牌，然后将一张手牌扣置于角色牌上，称为“心”。\n出牌阶段，你可以将一张“心”当无距离限制的【突袭】使用，此【突袭】不计入使用次数。',
@@ -391,7 +394,7 @@ add('zhaisheng', '翟升', '沙丘滑翔人', '射', '035', 3, '再等等……�
 for (const id of ['axu', 'ali', 'xiaying', 'shenxian', 'luoqi', 'baidu', 'fangyuan', 'songxiao', 'ruanxiang', 'guting']) H[id].sex = 'f';
 for (const id in H) H[id].sex = H[id].sex || 'm';
 CD.HEROES = H; CD.HERO_IDS = Object.keys(H).sort((a, b) => H[a].no - H[b].no);
-CD.FIT = {axu:{keeper:-6,guard:-1,snuff:-1,loner:-2},lugeng:{keeper:0,guard:-1,snuff:1,loner:-1},bixiang:{keeper:0,guard:0,snuff:1,loner:1},ancheng:{keeper:19,guard:18,snuff:14,loner:5},tiange:{keeper:-14,guard:-7,snuff:-6,loner:-4},shenxian:{keeper:-3,guard:0,snuff:1,loner:-3},ali:{keeper:2,guard:-6,snuff:-4,loner:0},fangyuan:{keeper:-6,guard:-3,snuff:-3,loner:-3},jiugao:{keeper:-1,guard:3,snuff:4,loner:-1},yanguan:{keeper:22,guard:15,snuff:15,loner:5},luoqi:{keeper:-5,guard:-1,snuff:0,loner:-3},songxiao:{keeper:2,guard:2,snuff:0,loner:2},ruanxiang:{keeper:-12,guard:-7,snuff:-10,loner:-2},lupiao:{keeper:8,guard:-1,snuff:0,loner:0},xiaying:{keeper:-3,guard:0,snuff:1,loner:-2},daiduo:{keeper:5,guard:-2,snuff:0,loner:-1},zhaisheng:{keeper:-10,guard:-2,snuff:-4,loner:0},jitong:{keeper:21,guard:-1,snuff:2,loner:3},guying:{keeper:-5,guard:10,snuff:6,loner:1},wenbo:{keeper:-3,guard:-4,snuff:-3,loner:0},guting:{keeper:1,guard:6,snuff:3,loner:1},keyuan:{keeper:-4,guard:-1,snuff:-3,loner:-1},feizhan:{keeper:-17,guard:-7,snuff:-9,loner:-4},baidu:{keeper:-17,guard:-3,snuff:-6,loner:-2},wutie:{keeper:3,guard:-5,snuff:-4,loner:0},shigong:{keeper:22,guard:5,snuff:3,loner:14},leidatong:{keeper:-2,guard:-4,snuff:1,loner:-1},niudun:{keeper:-2,guard:-4,snuff:0,loner:-3}};
+CD.FIT = {axu:{keeper:-5,guard:-2,snuff:-1,loner:-2},lugeng:{keeper:1,guard:-1,snuff:1,loner:0},bixiang:{keeper:1,guard:0,snuff:1,loner:2},ancheng:{keeper:19,guard:18,snuff:14,loner:6},tiange:{keeper:-14,guard:-7,snuff:-6,loner:-3},shenxian:{keeper:-2,guard:0,snuff:1,loner:-3},ali:{keeper:2,guard:-6,snuff:-4,loner:0},fangyuan:{keeper:-5,guard:-4,snuff:-2,loner:-3},jiugao:{keeper:0,guard:3,snuff:4,loner:0},yanguan:{keeper:22,guard:15,snuff:15,loner:5},luoqi:{keeper:-5,guard:-1,snuff:0,loner:-2},songxiao:{keeper:3,guard:2,snuff:1,loner:3},ruanxiang:{keeper:-13,guard:-7,snuff:-10,loner:-2},lupiao:{keeper:7,guard:0,snuff:0,loner:0},xiaying:{keeper:-3,guard:0,snuff:1,loner:-2},daiduo:{keeper:6,guard:-2,snuff:0,loner:0},zhaisheng:{keeper:-9,guard:-3,snuff:-4,loner:1},jitong:{keeper:21,guard:-1,snuff:3,loner:4},guying:{keeper:-4,guard:11,snuff:6,loner:1},wenbo:{keeper:-3,guard:-3,snuff:-3,loner:0},guting:{keeper:2,guard:6,snuff:4,loner:1},keyuan:{keeper:-3,guard:-1,snuff:-3,loner:-1},feizhan:{keeper:-16,guard:-6,snuff:-9,loner:-4},baidu:{keeper:-17,guard:-2,snuff:-6,loner:-1},wutie:{keeper:4,guard:-5,snuff:-4,loner:0},shigong:{keeper:9,guard:2,snuff:-1,loner:6},leidatong:{keeper:-1,guard:-4,snuff:1,loner:-1},niudun:{keeper:-2,guard:-3,snuff:0,loner:-3}};
 CD.FAC = {法: '#3a72d8', 刺: '#8a4fd6', 战: '#c8432a', 射: '#c98a14', 辅: '#23936a', 坦: '#64727c'};
 if (typeof module !== 'undefined') module.exports = CD;
 })(typeof window !== 'undefined' ? window : globalThis);
