@@ -500,12 +500,14 @@ class Game {
     await this.all('seeTurn', p); await this.each(p, 'turnStart'); if (!p.alive || this.over) return; await this.all('seeStart', p); if (!p.alive || this.over) return; await this.each(p, 'prep'); if (!p.alive || this.over) return;
     let skip = false, noDraw = false;
     this.phase('judge'); if (!this.any(p, 'noJudge')) for (const j of p.judge.slice().reverse()) { // 判定阶段：后放的先判
-      if (!p.alive || this.over) return; const c = j.c, k = jk(j), i = p.judge.indexOf(j); if (i < 0) continue; p.judge.splice(i, 1); const off = await this.nullified(p, p, k, true); let away = true;
-      if (!off) { const f = await this.flip(p, CD.KINDS[k].n); if (this.over) { this.disc.push(c); return; }
-        if (k === 'fog') { if (f.s !== 0) { skip = true; this.log(`${this.nm(p)}困在雾里，跳过出牌阶段`); await this.ev('lost', {p, k: 'skip-play'}); } } else if (k === 'famine') { if (f.s !== 3) { noDraw = true; this.log(`${this.nm(p)}断了炊，跳过摸牌阶段`); await this.ev('lost', {p, k: 'skip-draw'}); } }
-        else if (f.s === 2 && f.h >= 2 && f.h <= 9) { this.disc.push(c); await this.damage(p, 3, null, {nat: 'T'}); continue; }
+      if (!p.alive || this.over) return; const c = j.c, k = jk(j), i = p.judge.indexOf(j); if (i < 0) continue; p.judge.splice(i, 1); await this.ev('judge', {p, c, k}); const off = await this.nullified(p, p, k, true); let away = true, r = off ? 'off' : 'safe', f = null, to = null;
+      if (!off) { f = await this.flip(p, CD.KINDS[k].n); if (this.over) { this.disc.push(c); return; }
+        if (k === 'fog') { if (f.s !== 0) { skip = true; r = 'hit'; this.log(`${this.nm(p)}困在雾里，跳过出牌阶段`); await this.ev('lost', {p, k: 'skip-play'}); } } else if (k === 'famine') { if (f.s !== 3) { noDraw = true; r = 'hit'; this.log(`${this.nm(p)}断了炊，跳过摸牌阶段`); await this.ev('lost', {p, k: 'skip-draw'}); } }
+        else if (f.s === 2 && f.h >= 2 && f.h <= 9) { this.disc.push(c); await this.ev('judged', {p, c, k, f, r: 'hit'}); await this.damage(p, 3, null, {nat: 'T'}); continue; }
+        if (k !== 'storm') await this.ev('judged', {p, c, k, f, r});
         if (k === 'fog' && f.s === 0 || k === 'famine' && f.s === 3) for (const q of this.order(p)) if (away && q.alive && await this.anyA(q, 'seePass', p, c, k)) away = false; }
-      if (k === 'storm') { const q = this.others(p).find(q => !q.judge.some(j => jk(j) === 'storm')) || p; q.judge.push({c, k}); away = false; this.log(`【滚雷】移到${this.nm(q)}处`); }
+      if (k === 'storm') { const q = this.others(p).find(q => !q.judge.some(j => jk(j) === 'storm')) || p; q.judge.push({c, k}); away = false; to = q; this.log(`【滚雷】移到${this.nm(q)}处`); }
+      if (off || k === 'storm') await this.ev('judged', {p, c, k, f, r, to});
       if (away) this.disc.push(c); }
     if (!p.alive || this.over) return;
     this.phase('draw'); if (!noDraw) await this.draw(p, 2 + this.sum(p, 'drawN')); if (!skip && this.any(p, 'noPlay')) { skip = true; this.log(`${this.nm(p)}跳过出牌阶段`); } if (!skip && p.alive && !this.over) { this.phase('play'); await this.play(p); }
