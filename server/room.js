@@ -79,7 +79,7 @@ class Room {
     if (e.t === 'over') { const l = this.G.logs.slice(-3000); for (const m of this.men) if (m.conn) { this.send(m, {k: 'book', l}); m.log = this.logs.length; } }
     const o = CD.pack(e); for (const m of this.men) if (m.conn) this.news(m, o);
     const G = this.G, P = CD.PACE; let ms = P[e.t] || 0; if (e.t === 'use') ms = e.resp ? P.resp : e.ts.some(t => t !== e.p) ? P.use : P.solo; if (e.t === 'turn') ms = P.mine; if (e.t === 'take' && !e.left) ms += 900;
-    if (e.t === 'mark') ms = e.over !== undefined ? P.over : e.p && !!e.p.link !== !!this.tied?.has(e.p) ? P.link : 0; this.tied = new Set(G.ps.filter(p => p.link)); // 翻面、横置要等画面演完
+    if (e.t === 'mark') ms = e.over !== undefined ? P.over : e.p && !!e.p.link !== !!this.tied?.has(e.p) ? P.link : e.p && e.p.judge.length > (this.hung?.get(e.p) || 0) ? P.put : 0; this.hung = new Map(G.ps.map(p => [p, p.judge.length])); this.tied = new Set(G.ps.filter(p => p.link)); // 翻面、横置、放进判定区要等画面演完
     if (!this.men.some(m => m.conn && G.ps[m.seat].alive)) { ms *= .35; G.hard = false; } /* 真人都出局了，加快打完 */ else G.hard = this.hard; if (ms && e.t !== 'over') await sleep(this.ms(ms));
   }
 

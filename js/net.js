@@ -4,7 +4,7 @@
 'use strict';
 const CD = root.CD;
 /* 每种事件在台面上停多久（毫秒，中速）。单人时界面按它等；联机时服务器也按它等，大家的画面才对得上 */
-CD.PACE = {use: 950, solo: 620, resp: 700, skill: 900, dmg: 640, heal: 480, shield: 420, flip: 1050, contest: 1700, phase: 260, show: 850, die: 1500, turn: 420, mine: 900, round: 500, pool: 900, take: 620, draw: 260, discard: 340, equip: 220, miss: 460, block: 520, move: 380, dying: 600, gift: 950, bane: 700, scout: 2000, debut: 900, link: 460, over: 760};
+CD.PACE = {use: 950, solo: 620, resp: 700, skill: 900, dmg: 640, heal: 480, shield: 420, flip: 1050, contest: 1700, phase: 260, show: 850, die: 1500, turn: 420, mine: 900, round: 500, pool: 900, take: 620, draw: 260, discard: 340, equip: 220, miss: 460, block: 520, move: 380, dying: 600, gift: 950, bane: 700, scout: 2000, debut: 900, link: 460, over: 760, judge: 520, judged: 820, put: 520};
 /* 联机时每次询问给多少秒 */
 CD.LIMIT = {play: 30, resp: 15, pick: 45};
 
