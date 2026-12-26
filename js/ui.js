@@ -52,7 +52,8 @@ function justify() {
     p.classList.add('set'); p.innerHTML = h;
   }
 }
-const show = id => { document.body.classList.toggle('play', id !== 'home'); document.body.classList.toggle('tall', id === 'game' || id === 'lobby' || (id === 'pick' && !all)); /* tall：手机要竖着用的页面 */ for (const s of ['home', 'pick', 'world', 'lobby', 'game']) $(s).hidden = s !== id; };
+const TUNE = {home: 'main', world: 'main', lobby: 'main', pick: 'heroes'}; // 哪一页放哪首歌；对局里不放歌
+const show = id => { SND.song(TUNE[id] || ''); document.body.classList.toggle('play', id !== 'home'); document.body.classList.toggle('tall', id === 'game' || id === 'lobby' || (id === 'pick' && !all)); /* tall：手机要竖着用的页面 */ for (const s of ['home', 'pick', 'world', 'lobby', 'game']) $(s).hidden = s !== id; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- 首页与选角色 ---------- */
@@ -74,7 +75,10 @@ function fan() {
   F.onpointerup = e => { const dx = x0 === null ? 0 : e.clientX - x0; x0 = null; if (Math.abs(dx) > 30) { slid = true; turn(fanAt + (dx < 0 ? 1 : -1)); setTimeout(() => { slid = false; }, 60); } };
   turn(0);
 }
+/* 第一次点按就开始放歌，点哪里都算 */
+for (const t of ['pointerup', 'keydown']) document.addEventListener(t, () => { if (opt.sound) SND.init(); }, {once: true, passive: true});
 addEventListener('load', () => {
+  wait(1200).then(SND.greet);
   wait(1200).then(lore).catch(() => {}); wait(2000).then(SND.load).catch(() => {});
   for (const b of $('optR').children) b.firstChild.innerHTML = b.dataset.v ? ART.mark(b.dataset.v) : ic('dice'); fan();
   ART.load([...HERO_IDS.slice(0, 24).map(id => 'h-' + id), 'cards', 'marks', 'back']);
@@ -220,11 +224,12 @@ function bindVol(el) {
   for (const x of el.querySelectorAll('[data-v]')) { x.oninput = () => { opt[x.dataset.v] = x.value / 100; SND.level(x.dataset.v, x.value / 100); store.set('opt', opt); }; x.onchange = () => { if (x.dataset.v === 'fx') SND.play('hit-blade'); if (x.dataset.v === 'voice') VO.say('axu/enter'); }; }
   return turn;
 }
+const SONGS = '<p class="lead">首页和世界故事放的是主题曲《再借一年》，选角色和角色介绍放的是群像曲《同上灯楼》。</p>';
 async function sounds() {
   const el = $('rp'); el.innerHTML = '<p class="lead">正在取声音…</p>'; await SND.load(); if (!el.isConnected || !$('rt').querySelector('[data-t=snd][aria-selected=true]')) return;
   const {V, SIG} = CD.VOICE, pic = k => { const x = SPIC[k] || k.replace(/^(hit|eq)-/, ''); return KINDS[x] ? ART.icon(x) : ic(SIC[k] || 'play'); }, by = {}; for (const [k, v] of Object.entries(V)) if (!k.startsWith('sk:')) (by[v.g] ||= []).push(`<button data-k="${k}">${pic(k)}<b>${v.n}</b></button>`);
   by['角色技能'] = HERO_IDS.flatMap(id => HEROES[id].skills.map(s => `<button data-k="sk:${id}:${s.n}"><span class="fc" style="--f:${FAC[HEROES[id].fac]}">${ART.face(id)}</span><b>${s.n}<em>${HEROES[id].n}${SIG[id] ? ' · ' + SIG[id][0] : ''}</em></b></button>`));
-  el.innerHTML = `${volHTML()}<h3>角色语音</h3><p class="lead">语音由 AI 合成。左右滑动找人，点头像换人，点台词就能听。</p><div class="wh">${[...HERO_IDS.map(id => [id, HEROES[id].n, fc({h: HEROES[id]})]), ['m', '男声', ic('ppl')], ['f', '女声', ic('ppl')], ['n', '旁白', ic('book')]].map(([k, n, p]) => `<button data-w="${k}" aria-pressed="false">${p}<b>${n}</b></button>`).join('')}</div><div id="says" class="snds says"></div><h3>音效</h3><p class="lead">点一下就能听。同一种声音每次会有细小的不同。</p>${Object.entries(by).map(([g, l]) => `<h3>${g}</h3><div class="snds">${l.join('')}</div>`).join('')}`;
+  el.innerHTML = `${volHTML()}${SONGS}<h3>角色语音</h3><p class="lead">语音由 AI 合成。左右滑动找人，点头像换人，点台词就能听。</p><div class="wh">${[...HERO_IDS.map(id => [id, HEROES[id].n, fc({h: HEROES[id]})]), ['m', '男声', ic('ppl')], ['f', '女声', ic('ppl')], ['n', '旁白', ic('book')]].map(([k, n, p]) => `<button data-w="${k}" aria-pressed="false">${p}<b>${n}</b></button>`).join('')}</div><div id="says" class="snds says"></div><h3>音效</h3><p class="lead">点一下就能听。同一种声音每次会有细小的不同。</p>${Object.entries(by).map(([g, l]) => `<h3>${g}</h3><div class="snds">${l.join('')}</div>`).join('')}`;
   const turn = bindVol(el), hear = async k => { for (const b of el.querySelectorAll('[data-w]')) { const on = b.dataset.w === k; b.setAttribute('aria-pressed', on); if (on) b.scrollIntoView({block: 'nearest', inline: 'nearest'}); } await VO.lines(); const l = CD.LINES && CD.LINES[k], box = $('says'); if (!box) return; box.innerHTML = l ? l.map(x => `<button data-l="${k}/${x[0]}"><b>${x[2]}<em>${x[1]}</em></b></button>`).join('') : '<p>语音没有取到，检查网络后再点一次头像。</p>';
     for (const b of box.querySelectorAll('[data-l]')) b.onclick = () => { SND.init(); if (!opt.sound) turn(true); VO.stop(); VO.say(b.dataset.l); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }; };
   for (const b of el.querySelectorAll('[data-w]')) b.onclick = () => hear(b.dataset.w); hear(me && HEROES[me.h.id] ? me.h.id : HERO_IDS[0]);
