@@ -22,9 +22,9 @@ const PORT = 8000 + process.pid % 1000, N = +process.argv[2] || 3, dir = process
       let asked = 0; for (let round = 0; round < 2; round++) {
         await ps[0].click('#rmGo'); for (const pg of ps) await pg.evaluate(bot); const t = Date.now(); let drops = 0;
         for (;;) { await zz(400); const s = await Promise.all(ps.map(p => p.evaluate(() => window.__n))); if (s.every(x => x?.over)) { asked += s.reduce((a, x) => a + x.asked, 0); break; } if (Date.now() - t > 70000) { await say('卡住', await Promise.all(ps.map(p => p.evaluate(() => [document.getElementById('ask').innerText, window.CD.UI.G?.logs.slice(-2).map(x => x.s), document.getElementById('sheet').innerText.slice(0, 80)])))); return; }
-          if (drops < 3 && Math.random() < .25) { const p = ps[Math.random() * men | 0]; if (!await p.evaluate(() => window.__n?.over || !window.CD.UI.G || window.CD.UI.G.round > 2 /* 快打完时不刷新：服务器先打完，刷新后直接回等候室，等不到结算 */)) { drops++; await p.reload(); await p.evaluate(bot); } } }
+          if (drops < 3 && Math.random() < .25) { const p = ps[Math.random() * men | 0]; if (!await p.evaluate(() => window.__n?.over || !window.CD.UI.G)) { drops++; await p.reload(); await p.evaluate(bot); await zz(800); await p.evaluate(() => { if (!window.CD.UI.G && document.querySelector('.men li')) window.__n.over = 1; }); /* 刷新时服务器那边已经打完，就直接回等候室，没有结算页，算打完 */ } } }
         if (dir && !i) for (const [k, p] of ps.entries()) await p.screenshot({path: `${dir}/end${round}-${k}.png`});
-        for (const p of ps) { await p.evaluate(() => { for (let i = 1; i < 99999; i++) clearInterval(i); document.getElementById('r3').click(); }); await p.waitForSelector('.men li'); } await ps[0].waitForSelector('#rmGo');
+        for (const p of ps) { await p.evaluate(() => { for (let i = 1; i < 99999; i++) clearInterval(i); document.getElementById('r3')?.click(); }); await p.waitForSelector('.men li'); } await ps[0].waitForSelector('#rmGo');
       }
       if (errs.length) await say('报错'); else console.log('房间', i, men, '人，两局打完，被问', asked, '次');
     } catch (e) { await say(e.message); } finally { for (const p of ps) await p.context().close(); }
