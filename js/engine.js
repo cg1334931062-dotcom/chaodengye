@@ -145,9 +145,9 @@ class Game {
   }
   yes(p, title, ai, d) { return this.ask(p, {t: 'yes', title, d, ai: () => !!num(ai), none: false}); }
   respond(p, title, f, ai, tag, poll) { const list = p.hand.filter(f); return list.length ? this.ask(p, {t: 'cards', tag, poll, title, list, min: 1, max: 1, opt: true, ai: () => { const c = ai(list); return c ? [c] : []; }, none: []}).then(r => r && r[0] || null) : Promise.resolve(null); }
-  async chooseCards(p, o) { // o:{title,list,min,max,opt,ai}
+  async chooseCards(p, o) { // o:{title,list,min,max,opt,ai,kin}。kin 和 list 一一对应，同值的牌只能选一张，例如 list.map(c => c.s) 就是花色各不相同
     if (!o.list.length) return [];
-    const min = Math.min(o.min ?? 1, o.list.length), max = Math.min(o.max ?? min, o.list.length);
+    const min = Math.min(o.min ?? 1, o.list.length), max = Math.min(o.max ?? min, o.kin ? new Set(o.kin).size : o.list.length);
     if (!o.opt && o.list.length === min) return o.list.slice();
     return await this.ask(p, {t: 'cards', opt: false, none: [], ...o, min, max, ai: o.ai || (() => o.opt ? [] : this.cheap(p, o.list).slice(0, min))}) || [];
   }
@@ -162,11 +162,24 @@ class Game {
   /* 从某人的手牌（背面）、装备里挑一张；judge 为真时，判定区的牌也可以选 */
   async pickFrom(p, t, title, judge) {
     const eq = this.eqs(t), jl = judge ? t.judge.map(j => j.c) : []; if (!eq.length && !t.hand.length && !jl.length) return null;
-    const c = await this.ask(p, {t: 'pick', title, who: t, eq: eq.concat(jl), hand: t.hand.length, ai: () => {
-      this.hint(this.att(p, t) < 0 ? `把${t.n}当同伴：先帮着拆判定区的牌，再拿伤害小的` : `把${t.n}当敌人：有值钱的装备（2.6 分以上）时，55% 的机会挑装备，其余抽手牌`); if (this.att(p, t) < 0) return (judge && t.judge.find(j => jk(j) !== 'storm')?.c) || jl[0] || (t.eq.a?.k === 'robe' && t.hp < t.max ? t.eq.a : t.hand.length ? 'hand' : eq[0]);
-      const g = eq.filter(c => EQV[c.k] >= 2.6 && !(c.k === 'robe' && t.hp < t.max)).sort((a, b) => EQV[b.k] - EQV[a.k])[0];
-      return g && (this.R() < .55 || !t.hand.length) ? g : t.hand.length ? 'hand' : eq[0] || jl[0]; }});
+    const c = await this.ask(p, {t: 'pick', title, who: t, eq: eq.concat(jl), hand: t.hand.length, ai: () => this.pickAI(p, t, eq, jl, t.hand.length)});
     return !c || c === 'hand' ? (t.hand.length ? t.hand[this.R() * t.hand.length | 0] : eq[0] || jl[0]) : c;
+  }
+  /* 一次挑某人的 n 张手牌（背面）或装备，在一个弹窗里选完；不够 n 张就全拿。回答是数组，'hand' 代表一张没指明的手牌 */
+  async pickSome(p, t, title, n) {
+    const eq = this.eqs(t), all = this.cards(t); if (all.length <= n) return all.slice();
+    const a = await this.ask(p, {t: 'pick', title, who: t, eq, hand: t.hand.length, n, ai: () => { const l = []; let h = t.hand.length; while (l.length < n) { const c = this.pickAI(p, t, eq.filter(c => !l.includes(c)), [], h); if (c === 'hand') h--; l.push(c); } return l; }}) || [];
+    const h = t.hand.slice(), got = Array.from({length: n}, (_, i) => a[i] && a[i] !== 'hand' ? a[i] : h.splice(this.R() * h.length | 0, 1)[0]); return got.filter(Boolean); /* 保持点选的先后 */
+  }
+  /* 挑 n 张，再按顺序逐张交给 f 处理。处理前一张时引出的效果可能让后一张不在了，那就从剩下的里补挑 */
+  async takeSome(p, t, n, title, f) {
+    while (n > 0 && p.alive && t.alive && !this.over && this.cards(t).length) for (const c of await this.pickSome(p, t, title(n === 1 ? '一' : n === 2 ? '两' : n), n)) if (p.alive && t.alive && this.cards(t).includes(c)) { n--; await f(c); }
+  }
+  /* 电脑从某人那里挑一张：eq 装备、jl 判定区的牌、h 手牌张数 */
+  pickAI(p, t, eq, jl, h) {
+    const judge = jl.length; this.hint(this.att(p, t) < 0 ? `把${t.n}当同伴：先帮着拆判定区的牌，再拿伤害小的` : `把${t.n}当敌人：有值钱的装备（2.6 分以上）时，55% 的机会挑装备，其余抽手牌`); if (this.att(p, t) < 0) return (judge && t.judge.find(j => jk(j) !== 'storm')?.c) || jl[0] || eq.find(c => c.k === 'robe' && t.hp < t.max) || (h ? 'hand' : eq[0]);
+    const g = eq.filter(c => EQV[c.k] >= 2.6 && !(c.k === 'robe' && t.hp < t.max)).sort((a, b) => EQV[b.k] - EQV[a.k])[0];
+    return g && (this.R() < .55 || !h) ? g : h ? 'hand' : eq[0] || jl[0];
   }
 
   /* ---------- 技能钩子 ---------- */
@@ -415,7 +428,7 @@ class Game {
         if (w() === 'axe') { const l = this.cards(src).filter(c => c !== src.eq.w), cs = l.length < 2 ? [] : await this.chooseCards(src, {title: '【破岩斧】：弃两张牌，令【突袭】仍然造成伤害？', list: l, min: 2, max: 2, opt: true, ai: () => { const x = this.cheap(src, l).slice(0, 2); return this.att(src, t) >= .8 && (t.hp <= pow || this.val(src, x[1]) < 4.5) ? x : []; }}); if (cs.length === 2) { await this.discard(src, cs); hit = true; } }
         else if (w() === 'sabre') { const c = await this.respond(src, `【回澜刀】：对${t.n}再使用一张【突袭】？`, c => this.isHit(src, c), l => this.att(src, t) >= .8 ? this.cheap(src, l)[0] : null); if (c) await this.sayHit(src, c); if (c) await this.use(src, c, [t], {as: 'hit', free: true}); } }
       if (!hit || this.over || !src.alive || !t.alive) { res.push(false); continue; }
-      if (w() === 'frost' && this.cards(t).length && await this.yes(src, `【凝霜刃】：防止对${t.n}的伤害，改为弃掉其两张牌？`, () => t.hp > pow + 1 && this.cards(t).length >= 2 && this.att(src, t) >= .8)) { for (let i = 0; i < 2 && this.cards(t).length && t.alive; i++) await this.discard(t, [await this.pickFrom(src, t, `【凝霜刃】：弃掉${t.n}的第 ${i + 1} 张牌`)]); res.push(false); continue; }
+      if (w() === 'frost' && this.cards(t).length && await this.yes(src, `【凝霜刃】：防止对${t.n}的伤害，改为弃掉其两张牌？`, () => t.hp > pow + 1 && this.cards(t).length >= 2 && this.att(src, t) >= .8)) { await this.takeSome(src, t, 2, n => `【凝霜刃】：依次弃掉${t.n}的${n}张牌`, c => this.discard(t, [c])); res.push(false); continue; }
       const d = await this.damage(t, pow + (w() === 'maul' && !t.hand.length ? 1 : 0), src, {pierce, nat}); res.push(d > 0); if (d > 0 && o.tag) o.tag.v.guard = Math.min(2, (o.tag.v.guard || 0) + 1);
       if (d > 0 && src.alive && !this.over) { await this.each(src, 'onHit', t, o);
         const ms = [t.eq.p, t.eq.m].filter(Boolean); if (w() === 'bow' && t.alive && ms.length) { const x = await this.chooseCards(src, {title: `【望潮弓】：弃掉${t.n}的一张信物？`, list: ms, min: 1, max: 1, opt: true, ai: () => [ms[0]]}); await this.discard(t, x); } }
