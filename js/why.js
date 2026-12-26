@@ -30,7 +30,7 @@ function play(G, p, tr, before, a) {
 }
 /* 其他询问：打出、弃牌、选目标、选项 */
 function reply(G, p, r, tr, before, a) {
-  const w = {rows: [], ask: r.title}, said = {yes: () => a ? '发动' : '不发动', option: () => a === null || a === undefined ? '不发动' : String((r.opts.find(o => o[0] === a) || [])[1] ?? a), pick: () => a === 'hand' ? '一张手牌' : a ? G.cn(a) : '不选'}[r.t], l = Array.isArray(a) ? a.filter(Boolean) : [];
+  const w = {rows: [], ask: r.title}, said = {yes: () => a ? '发动' : '不发动', option: () => a === null || a === undefined ? '不发动' : String((r.opts.find(o => o[0] === a) || [])[1] ?? a), pick: () => Array.isArray(a) ? a.map(c => c === 'hand' ? '一张手牌' : G.cn(c)).join('、') : a === 'hand' ? '一张手牌' : a ? G.cn(a) : '不选'}[r.t], l = Array.isArray(a) ? a.filter(Boolean) : [];
   if (r.t === 'cards') w.rows = before.vals.map(([c, n, v]) => [n, one(v) + ' 分', l.includes(c) ? 1 : 0, '']); else if (r.t === 'targets') w.rows = before.vals.map(([t, n, v]) => [n, `${CD.feel(v)} ${one(v)}`, l.includes(t) ? 1 : 0, '']); else if (r.t === 'option') w.rows = r.opts.map(o => [String(o[1]), '', o[0] === a ? 1 : 0, '']);
   const pick = said ? said() : l.length ? l.map(x => isP(x) ? x.n : G.cn(x)).join('、') : r.t === 'targets' ? '不选' : '不出';
   if (r.tag === 'clear' && !l.length) w.no = 1; w.see = before.see.filter(([i]) => (r.title || '').includes(G.ps[i].n) || r.t === 'targets');
