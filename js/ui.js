@@ -1,8 +1,8 @@
 (function () {
 'use strict';
-const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SUITS, num} = CD, $ = id => document.getElementById(id);
+const CD = window.CD, {KINDS, ROLES, HEROES, HERO_IDS, ART, AUDIO: SND, SPEECH: VO, SUITS, num} = CD, $ = id => document.getElementById(id);
 const store = {get(k, d) { try { return JSON.parse(localStorage.getItem('cdy-' + k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('cdy-' + k, JSON.stringify(v)); } catch (e) { /* 无痕模式下不保存 */ } }};
-const opt = store.get('opt', {n: 8, hard: '', role: '', speed: 1, sound: true}); SND.set(opt.sound); for (const k of ['music', 'fx']) SND.level(k, opt[k] ?? .7); const rec = store.get('rec', {});
+const opt = store.get('opt', {n: 8, hard: '', role: '', speed: 1, sound: true}); SND.set(opt.sound); for (const [k, v] of [['music', .7], ['fx', .7], ['voice', .8]]) SND.level(k, opt[k] ?? v); const rec = store.get('rec', {});
 const SPEED = [['慢速', 1.5], ['中速', 1], ['快速', .4]];
 let G = null, me = null, req = null, sel = null, seats = [], auto = false, skipAll = false, feed = [], guess = {}; const mute = new WeakSet(); /* 点过“这张锦囊不再问”的那几轮拨雾询问 */
 const FAC = CD.FAC, natIcon = c => c.nat ? `<em class="nat ${c.nat}">${CD.NAT[c.nat]}</em>` : c.gift ? '<em class="nat G">赠</em>' : '';
@@ -85,6 +85,7 @@ addEventListener('load', () => {
 /* 选身份时，下面一行直接写出这个身份要做什么 */
 const aim = r => { $('aim').innerHTML = r ? `<b>${ROLES[r].n}</b>${ROLES[r].goal}` : '<b>随机</b>开局发一个身份，只有掌灯人公开'; };
 function home() {
+  VO.stop();
   show('home'); sky(0); const w = rec.w || 0, n = rec.n || 0; $('rec').hidden = !n; $('rec').innerHTML = `${n} 局 <b>${w}</b> 胜`; $('btnRules').classList.toggle('new', !n); setBtns();
   for (const [id, k] of [['optN', 'n'], ['optH', 'hard'], ['optR', 'role']]) for (const b of $(id).children) { const v = k === 'n' ? +b.dataset.v : b.dataset.v; b.className = v === opt[k] ? 'on' : ''; b.setAttribute('aria-pressed', v === opt[k]); b.onclick = () => { opt[k] = v; store.set('opt', opt); home(); };
     if (k === 'role') { b.lastChild.textContent = v ? `${CD.SETUPS[opt.n].filter(x => x === v).length} 名` : '都可能'; b.onpointerenter = e => { if (e.pointerType === 'mouse') aim(v); }; b.onpointerleave = () => aim(opt.role); } }
@@ -101,7 +102,7 @@ function draft() {
   deal = window.__draft = deals[key]; all = false; const role = deal.roles[0], n = deal.opts[0].length, K0 = HEROES[deal.heroes[deal.lord]], K = K0 && role !== 'keeper' && K0.skills.some(s => s.tag === '隐匿技') ? CD.VEIL : K0; sel1 = deal.opts[0].includes(sel1) ? sel1 : deal.opts[0][0];
   show('pick'); $('pick').className = 'screen few n' + n; $('pickT').textContent = `从${NUM[n]}名里选一名`; $('setup').textContent = (opt.n === 8 ? '八人局' : '五人局') + (opt.hard ? '，困难' : ''); ART.load(deal.opts[0].map(id => 'f-' + id));
   $('lead').innerHTML = `<div data-ro="${role}">${mark(role)}<p>你是<b>${ROLES[role].n}</b></p></div>` + (K ? `<div data-h="${K.id}"><span class="fc" style="--f:${FAC[K.fac]}">${ART.face(K.id)}</span><p>掌灯人选了<b>${K.n}</b></p></div>` : `<div class="tx">${ic('eye')}<p>你先选，选完亮出，其他人再选</p></div>`);
-  grid(); info(); if (fresh) reveal(role, n);
+  grid(); info(); VO.ready(deal.opts[0]); if (fresh) { reveal(role, n); VO.say(['n/open', 'n/role-' + role]); }
 }
 function reveal(role, n) {
   const R = ROLES[role], k = role === 'keeper', cnt = {}; for (const r of deal.roles) cnt[r] = (cnt[r] || 0) + 1; const hint = (i, t) => `<p class="hint">${ic(i)}<span>${t}</span></p>`;
@@ -117,8 +118,8 @@ function browse() {
   for (const b of $('facs').children) b.onclick = () => { fac = b.dataset.f; browse(); }; grid(); info();
 }
 function grid() {
-  const l = hits(); $('heroes').innerHTML = (l.map(id => { const h = HEROES[id]; return `<button class="hero ${id === sel1 ? 'on' : ''}" data-id="${id}" aria-label="${h.n}" aria-pressed="${id === sel1}" style="--f:${FAC[h.fac]}">${ART.thumb(id)}${faceHTML(h)}</button>`; }).join('') || '<p class="none">没有符合的角色，换个字试试。</p>') + (all || l.length > 3 ? '' : l.map(id => `<div class="cmp" data-c="${id}">${HEROES[id].skills.map(k => `<div><b>${k.n}</b>${skHTML(k.d)}</div>`).join('')}</div>`).join('')); for (const x of $('heroes').querySelectorAll('.cmp')) x.onclick = () => { choose(x.dataset.c); SND.play('pick'); }; $('heroes').scrollTop = 0;
-  for (const b of $('heroes').querySelectorAll('.hero')) b.onpointerenter = () => ART.load(['f-' + b.dataset.id]), b.onclick = () => { choose(b.dataset.id); SND.play('pick'); };
+  const l = hits(); $('heroes').innerHTML = (l.map(id => { const h = HEROES[id]; return `<button class="hero ${id === sel1 ? 'on' : ''}" data-id="${id}" aria-label="${h.n}" aria-pressed="${id === sel1}" style="--f:${FAC[h.fac]}">${ART.thumb(id)}${faceHTML(h)}</button>`; }).join('') || '<p class="none">没有符合的角色，换个字试试。</p>') + (all || l.length > 3 ? '' : l.map(id => `<div class="cmp" data-c="${id}">${HEROES[id].skills.map(k => `<div><b>${k.n}</b>${skHTML(k.d)}</div>`).join('')}</div>`).join('')); for (const x of $('heroes').querySelectorAll('.cmp')) x.onclick = () => { choose(x.dataset.c); SND.play('pick'); VO.enter(x.dataset.c); }; $('heroes').scrollTop = 0;
+  for (const b of $('heroes').querySelectorAll('.hero')) b.onpointerenter = () => ART.load(['f-' + b.dataset.id]), b.onclick = () => { SND.init(); choose(b.dataset.id); SND.play('pick'); VO.enter(b.dataset.id); };
 }
 function choose(id) { sel1 = id; for (const x of $('heroes').querySelectorAll('.hero')) { const on = x.dataset.id === id; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); if (on) { const b = $('heroes'), t = x.offsetTop - b.offsetTop; if (t < b.scrollTop || t + x.offsetHeight > b.scrollTop + b.clientHeight - 20) b.scrollTop = t - (b.clientHeight - x.offsetHeight) / 2; } } info(); }
 function info() {
@@ -208,18 +209,20 @@ function rules() {
 /* 声音：总开关、两条音量，和每一种声音的试听 */
 const SPIC = {'hit-none': 'hit', 'hit-heavy': 'axe', 'hit-pole': 'spear', clash: 'duel', 'eq-heavy': 'maul', 'eq-pole': 'sabre', hurt: 'hit', 'hurt-cut': 'blade', 'hurt-blunt': 'maul', 'hurt-arrow': 'bow', 'hurt-wave': 'tide', 'hurt-din': 'din', 'hurt-fire': 'fan', 'hurt-bolt': 'storm', flame: 'fan', spark: 'storm', gift: 'poison', bane: 'poison', heal: 'soup', block: 'wood', miss: 'dodge', shield: 'mirror', shieldhit: 'mirror'},
   SIC = {my: 'sun', turn: 'ppl', round: 'round', draw: 'draw', discard: 'drop', flip: 'flip', ask: 'hand', askhit: 'shield', yes: 'eye', no: 'eye', dying: 'hp', lose: 'hp', big: 'hp', mark: 'mark'};
-const volHTML = () => `<div class="vol"><button id="sw"></button>${[['music', '音乐'], ['fx', '音效']].map(([k, n]) => `<label><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(SND.vol[k] * 100)}" data-v="${k}" aria-label="${n}音量"></label>`).join('')}</div>`;
+const volHTML = () => `<div class="vol"><button id="sw"></button>${[['music', '音乐'], ['fx', '音效'], ['voice', '语音']].map(([k, n]) => `<label><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(SND.vol[k] * 100)}" data-v="${k}" aria-label="${n}音量"></label>`).join('')}</div>`;
 function bindVol(el) {
   const sw = () => { $('sw').textContent = opt.sound ? '声音开着' : '声音关着'; $('sw').className = opt.sound ? 'ok' : ''; }, turn = v => { opt.sound = v; SND.set(v); store.set('opt', opt); setBtns(); sw(); }; sw(); $('sw').onclick = () => { SND.init(); turn(!opt.sound); };
-  for (const x of el.querySelectorAll('[data-v]')) { x.oninput = () => { opt[x.dataset.v] = x.value / 100; SND.level(x.dataset.v, x.value / 100); store.set('opt', opt); }; x.onchange = () => { if (x.dataset.v === 'fx') SND.play('hit-blade'); }; }
+  for (const x of el.querySelectorAll('[data-v]')) { x.oninput = () => { opt[x.dataset.v] = x.value / 100; SND.level(x.dataset.v, x.value / 100); store.set('opt', opt); }; x.onchange = () => { if (x.dataset.v === 'fx') SND.play('hit-blade'); if (x.dataset.v === 'voice') VO.say('axu/enter'); }; }
   return turn;
 }
 async function sounds() {
   const el = $('rp'); el.innerHTML = '<p class="lead">正在取声音…</p>'; await SND.load(); if (!el.isConnected || !$('rt').querySelector('[data-t=snd][aria-selected=true]')) return;
   const {V, SIG} = CD.VOICE, pic = k => { const x = SPIC[k] || k.replace(/^(hit|eq)-/, ''); return KINDS[x] ? ART.icon(x) : ic(SIC[k] || 'play'); }, by = {}; for (const [k, v] of Object.entries(V)) if (!k.startsWith('sk:')) (by[v.g] ||= []).push(`<button data-k="${k}">${pic(k)}<b>${v.n}</b></button>`);
   by['角色技能'] = HERO_IDS.flatMap(id => HEROES[id].skills.map(s => `<button data-k="sk:${id}:${s.n}"><span class="fc" style="--f:${FAC[HEROES[id].fac]}">${ART.face(id)}</span><b>${s.n}<em>${HEROES[id].n}${SIG[id] ? ' · ' + SIG[id][0] : ''}</em></b></button>`));
-  el.innerHTML = `${volHTML()}<p class="lead">点一下就能听。同一种声音每次会有细小的不同。</p>${Object.entries(by).map(([g, l]) => `<h3>${g}</h3><div class="snds">${l.join('')}</div>`).join('')}`;
-  const turn = bindVol(el);
+  el.innerHTML = `${volHTML()}<h3>角色语音</h3><p class="lead">语音由 AI 合成。左右滑动找人，点头像换人，点台词就能听。</p><div class="wh">${[...HERO_IDS.map(id => [id, HEROES[id].n, fc({h: HEROES[id]})]), ['m', '男声', ic('ppl')], ['f', '女声', ic('ppl')], ['n', '旁白', ic('book')]].map(([k, n, p]) => `<button data-w="${k}" aria-pressed="false">${p}<b>${n}</b></button>`).join('')}</div><div id="says" class="snds says"></div><h3>音效</h3><p class="lead">点一下就能听。同一种声音每次会有细小的不同。</p>${Object.entries(by).map(([g, l]) => `<h3>${g}</h3><div class="snds">${l.join('')}</div>`).join('')}`;
+  const turn = bindVol(el), hear = async k => { for (const b of el.querySelectorAll('[data-w]')) { const on = b.dataset.w === k; b.setAttribute('aria-pressed', on); if (on) b.scrollIntoView({block: 'nearest', inline: 'nearest'}); } await VO.lines(); const l = CD.LINES && CD.LINES[k], box = $('says'); if (!box) return; box.innerHTML = l ? l.map(x => `<button data-l="${k}/${x[0]}"><b>${x[2]}<em>${x[1]}</em></b></button>`).join('') : '<p>语音没有取到，检查网络后再点一次头像。</p>';
+    for (const b of box.querySelectorAll('[data-l]')) b.onclick = () => { SND.init(); if (!opt.sound) turn(true); VO.stop(); VO.say(b.dataset.l); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); }; };
+  for (const b of el.querySelectorAll('[data-w]')) b.onclick = () => hear(b.dataset.w); hear(me && HEROES[me.h.id] ? me.h.id : HERO_IDS[0]);
   for (const b of el.querySelectorAll('[data-k]')) b.onclick = () => { if (!opt.sound) turn(true); SND.audition(b.dataset.k); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); };
 }
 /* 对局记录：上面一张走势图（一行一个人，一列一个回合），下面按轮、回合、步骤排成时间线。
@@ -326,7 +329,7 @@ const CELL = {7: ['2/4', '1/4', '1/3', '1/2', '1/1', '2/1', '2/2'], 4: ['1/4', '
 function start(heroId) {
   SND.init(); const n = opt.n;
   const d = deal, roles = d.roles; d.take(0, heroId); d.auto(); delete deals[d.key]; const heroes = d.heroes;
-  ART.load(heroes.map(id => 'h-' + (id !== heroId && HEROES[id].skills.some(s => s.tag === '隐匿技') ? 'veil' : id))); const g = G = new CD.Game({roles, heroes, human: 0, hard: !!opt.hard, why: true, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; window.__G = g;
+  ART.load(heroes.map(id => 'h-' + (id !== heroId && HEROES[id].skills.some(s => s.tag === '隐匿技') ? 'veil' : id))); const g = G = new CD.Game({roles, heroes, human: 0, hard: !!opt.hard, why: true, io: {}}); me = g.ps[0]; auto = false; skipAll = false; req = null; feed = []; guess = {}; window.__G = g; VO.reset(); VO.ready(heroes); VO.enter(heroId);
   g.io = {ask: (p, r) => g === G ? ask(p, r) : (r.none ?? null), ev: e => g === G ? onEv(e) : null, log: (s, c) => { if (g !== G) return; feed.push([s, c]); if (feed.length > 5) feed.shift(); }};
   show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; $('hand').innerHTML = ''; now = base = null; arrows = new Map(); cardEl = new Map(); from = null;
   $('seats').innerHTML = ''; $('me').innerHTML = ''; seats = g.ps.map((p, i) => { const el = document.createElement('div'); el.className = 'seat'; el.dataset.p = i; el.tabIndex = 0; el.setAttribute('role', 'button');
@@ -355,7 +358,7 @@ async function onEv(e) {
   if (e.t === 'over') { render(); await wait(700); if (G) result(); return; }
   if (skipAll) return; stale(); const g = G; let ms = T[e.t] || 0;
   if (e.t === 'round') sky(Math.min(.55, g.round / 24));
-  SND.ev(e, me, from2(e.from || e.p), opt.speed === 2);
+  SND.ev(e, me, from2(e.from || e.p), opt.speed === 2); VO.ev(e, me, from2(e.from || e.p), opt.speed === 2);
   if (e.t === 'turn') { act(null); base = null; if (e.p === me) { ms = T.mine; banner(`${fc(me)}你的回合`); } }
   else if (e.t === 'use' && e.resp) { ms = T.resp; reply(e.p, e.c, e.kind); }
   else if (e.t === 'use') {
@@ -460,6 +463,7 @@ function arm() { endArm = true; clearTimeout(endT); endT = setTimeout(() => { if
 function ask(p, r) {
   if (r.poll && mute.has(r.poll)) return Promise.resolve(r.none);
   if (auto || skipAll) return wait(auto && !skipAll ? 200 * SPEED[opt.speed][1] : 0).then(() => r.ai ? r.ai() : r.none ?? null);
+  if (r.t === 'cards' && G.ph === 'drop' && G.cur === me) VO.say('n/drop');
   return new Promise(resolve => { req = {...r, resolve}; sel = {cards: only(r) ? r.list.slice() : [], targets: [], skill: null}; endArm = false; askAt = performance.now(); stale(); if (r.t !== 'play') { SND.play(base && base.tone === 'harm' && base.ts.includes(me) && r.t === 'cards' ? 'askhit' : 'ask'); if (base && base.ts.includes(me) && !(now && now.av.has(me))) back(); }
     if (innerWidth > 820 && r.t === 'cards' && base && base.pool && r.list.every(c => base.pool.some(x => x.c === c))) { back(); req.pool = true; }
     else if (r.t === 'pick' || (r.t === 'cards' && !r.list.every(c => me.hand.includes(c)))) tray(); render(); seek(); });
@@ -624,7 +628,7 @@ function seek() {
   if (!l.some(e => e.offsetLeft >= a - 4 && e.offsetLeft + step * .9 <= b)) slide(l[0].offsetLeft - 48);
 }
 function result() {
-  const w = G.won(me), even = G.over.side === 'draw'; if (req) { req = null; } rec.n = (rec.n || 0) + 1; rec.w = (rec.w || 0) + (w ? 1 : 0); store.set('rec', rec); SND.play(even ? 'even' : w ? 'win' : 'fail'); if (G.over.side === 'keeper') sky(1);
+  const w = G.won(me), even = G.over.side === 'draw'; if (req) { req = null; } rec.n = (rec.n || 0) + 1; rec.w = (rec.w || 0) + (w ? 1 : 0); store.set('rec', rec); SND.play(even ? 'even' : w ? 'win' : 'fail'); const star = !even && (w ? me : G.ps.find(p => G.won(p) && p.alive) || G.ps.find(p => G.won(p))); VO.say(even ? ['n/even'] : ['n/end-' + G.over.side, star ? hd(star).id + '/win' : '', w ? 'n/win' : 'n/lose'], {add: true}); if (G.over.side === 'keeper') sky(1);
   /* 先看谁赢：胜方放大排在前面，出局的人只要阵营赢了也算；存活与否只作小字 */
   const SIDE = {keeper: '掌灯人一方', snuff: '熄灯客', loner: '独行者'}, win = G.ps.filter(p => G.won(p)), rest = G.ps.filter(p => !G.won(p)), nm = p => `<b>${hd(p).n}${p === me ? '<u>你</u>' : ''}</b>`, rn = p => `<span class="rn">${mark(p.role)}${ROLES[p.role].n}</span>`, kd = p => `<span class="kd">${ic('sword')}${p.dealt}${ic('out')}${p.kills}</span>`, out = p => p.alive ? '' : '<em class="ko">出局</em>';
   const show = () => { modal(say(even ? 'leave' : w ? 'win' : 'lose', even ? '平局' : w ? '你赢了' : '你输了', `<p class="lead">${even ? '' : `<b>${SIDE[G.over.side]}获胜</b>，`}${G.over.why}。</p>${stats([['round', '打了', G.round + ' 轮'], ['sword', '你的伤害', me.dealt], ['out', '击倒', me.kills]])}`, '')

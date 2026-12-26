@@ -176,7 +176,7 @@ class Game {
   any(p, h, ...a) { for (const s of p.sk) if (s[h]) { const x = s[h](this, p, ...a); if (x) return x; } return null; }
   sum(p, h, ...a) { let r = 0; for (const s of p.sk) if (s[h]) r += s[h](this, p, ...a) || 0; return r; }
   has(p, id) { return p.sk.some(s => s.id === id); }
-  async skill(p, n, txt, ts) { this.log(`${this.nm(p)}发动「${n}」${txt ? '：' + txt : ''}`, 'sk', {p: p.i, sk: n, to: (ts || []).map(t => t.i)}); await this.ev('skill', {p, n, ts: ts || []}); }
+  async skill(p, n, txt, ts) { this.log(`${this.nm(p)}发动「${n}」${txt ? '：' + txt : ''}`, 'sk', {p: p.i, sk: n, to: (ts || []).map(t => t.i)}); await this.ev('skill', {p, n, txt: txt || '', ts: ts || []}); }
   nm(p) { return `〔${p.n}〕`; }
   cn(c) { return `【${CD.KINDS[c.k].n}${c.nat ? '·' + CD.NAT[c.nat] : ''}】${CD.SUITS[c.s]}${CD.rank(c.h)}`; }
 
@@ -239,7 +239,7 @@ class Game {
       if (t) await this.gift(p, t, c, true); }
   }
   /* safe 为真时弃【毒菇】不失去体力 */
-  async discard(p, cs, safe) { cs = cs.filter(Boolean); if (!cs.length) return; if (this.ph === 'drop' && this.cur === p) (p.t.dropped ||= []).push(...cs); const bad = safe ? [] : cs.filter(c => c.k === 'poison' && p.hand.includes(c)); for (const c of cs) { this.disc.push(c); await this.take(p, c, true); } if (p.alive && !this.inDiscard) await this.each(p, 'onDiscard', cs.length); this.log(`${this.nm(p)}弃掉${cs.map(c => this.cn(c)).join('、')}`); await this.ev('discard', {p, cs}); if (bad.length) await this.bane(p, bad); }
+  async discard(p, cs, safe) { cs = cs.filter(Boolean); if (!cs.length) return; if (this.ph === 'drop' && this.cur === p) (p.t.dropped ||= []).push(...cs); const bad = safe ? [] : cs.filter(c => c.k === 'poison' && p.hand.includes(c)); for (const c of cs) { this.disc.push(c); await this.take(p, c, true); } if (p.alive && !this.inDiscard) await this.each(p, 'onDiscard', cs.length); this.log(`${this.nm(p)}弃掉${cs.map(c => this.cn(c)).join('、')}`); await this.ev('discard', {p, ph: this.ph, cs}); if (bad.length) await this.bane(p, bad); }
   async flip(p, why) { if (!this.need(1)) return {k: 'hit', s: 2, h: 1, id: -1}; /* 平局了，给张假牌让调用处走完 */ const c = this.top(); this.disc.push(c); this.log(`${this.nm(p)}进行「${why}」判定：${this.cn(c)}`); await this.ev('flip', {p, c, why}); return c; }
   async steal(p, t, c) { await this.take(t, c, true); this.give(p, c); }
 
@@ -274,7 +274,7 @@ class Game {
     this.log(`${was}登场，是${this.nm(p)}`, 'sk', {p: p.i, sk: '登场', to: []}); await this.ev('debut', {p}); await this.each(p, 'debut');
   }
   /* 翻面，两个方向都算 */
-  async turnOver(p, say) { p.stun = !p.stun; this.log(`${this.nm(p)}${say || (p.stun ? '翻面' : '翻回正面')}`); await this.ev('mark', {p}); if (p.alive) await this.each(p, 'turned'); }
+  async turnOver(p, say) { p.stun = !p.stun; this.log(`${this.nm(p)}${say || (p.stun ? '翻面' : '翻回正面')}`); await this.ev('mark', {p, over: p.stun}); if (p.alive) await this.each(p, 'turned'); }
   /* t 成为 src 的牌（写代号）或技能（写技能名）的目标时，能不能把自己从目标里去掉 */
   async spared(t, src, what) { return t !== src && t.alive && !this.over && !!await this.anyA(t, 'evade', src, what); }
   /* 技能波及一群人时，逐个问过，返回没有取消的那些 */
@@ -295,7 +295,7 @@ class Game {
     this.log(`${this.nm(t)}出局，身份是${CD.ROLES[t.role].n}`, 'die', {to: t.i, by: src ? src.i : -1});
     const cs = this.zone(t); t.hand = []; t.eq = {w: null, a: null, p: null, m: null}; t.judge = []; t.link = false; this.disc.push(...cs);
     this.clearPiles(t);
-    await this.ev('die', {p: t, src}); this.check(); if (this.over) return; await this.all('seeDie', t, src); if (this.over) return;
+    await this.ev('die', {p: t, src, left: this.alive().length}); this.check(); if (this.over) return; await this.all('seeDie', t, src); if (this.over) return;
     if (src?.alive && src !== t) {
       if (t.role === 'snuff') { this.log(`${this.nm(src)}击倒熄灯客，摸三张牌`); await this.draw(src, 3, true); }
       else if (t.role === 'guard' && src.role === 'keeper') { this.log(`掌灯人误伤护灯使，弃掉所有牌`); await this.discard(src, this.cards(src)); }
@@ -500,7 +500,7 @@ class Game {
     this.phase('judge'); if (!this.any(p, 'noJudge')) for (const j of p.judge.slice().reverse()) { // 判定阶段：后放的先判
       if (!p.alive || this.over) return; const c = j.c, k = jk(j), i = p.judge.indexOf(j); if (i < 0) continue; p.judge.splice(i, 1); const off = await this.nullified(p, p, k, true); let away = true;
       if (!off) { const f = await this.flip(p, CD.KINDS[k].n); if (this.over) { this.disc.push(c); return; }
-        if (k === 'fog') { if (f.s !== 0) { skip = true; this.log(`${this.nm(p)}困在雾里，跳过出牌阶段`); } } else if (k === 'famine') { if (f.s !== 3) { noDraw = true; this.log(`${this.nm(p)}断了炊，跳过摸牌阶段`); } }
+        if (k === 'fog') { if (f.s !== 0) { skip = true; this.log(`${this.nm(p)}困在雾里，跳过出牌阶段`); await this.ev('lost', {p, k: 'skip-play'}); } } else if (k === 'famine') { if (f.s !== 3) { noDraw = true; this.log(`${this.nm(p)}断了炊，跳过摸牌阶段`); await this.ev('lost', {p, k: 'skip-draw'}); } }
         else if (f.s === 2 && f.h >= 2 && f.h <= 9) { this.disc.push(c); await this.damage(p, 3, null, {nat: 'T'}); continue; }
         if (k === 'fog' && f.s === 0 || k === 'famine' && f.s === 3) for (const q of this.order(p)) if (away && q.alive && await this.anyA(q, 'seePass', p, c, k)) away = false; }
       if (k === 'storm') { const q = this.others(p).find(q => !q.judge.some(j => jk(j) === 'storm')) || p; q.judge.push({c, k}); away = false; this.log(`【滚雷】移到${this.nm(q)}处`); }
