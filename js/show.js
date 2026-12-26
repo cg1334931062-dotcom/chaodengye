@@ -46,21 +46,21 @@ const GUESTS = {
   sufu: {n: '苏扶', title: '搭肩人', fac: '辅', line: '走吧，我搭着你呢。', at: '岭', heart: '守', brief: '天生看不见，在雾里反而比谁都走得稳。你走你的，她搭着你，替你听四周',
     past: '雾里人人都是瞎子，只有苏扶不是。她生下来就看不见，雾有多大，对她来说都一样。\n她把手搭在走失的人肩上，说，走吧，我搭着你呢。其实是她在带路，可她总让人走在前头。走在前头的人，心里会觉得是自己在走，脚步便稳了。\n她从肩膀上认人。谁背过孩子，谁挑过担，谁昨晚没有睡，谁正在忍着不哭。她搭过几千副肩膀，最难忘的是自己的师兄。小时候学走雾，师父让他们一前一后，她搭着他，走了整整一个冬天。他的肩膀总是微微向左偏，因为右边有风，他想替她挡着。\n后来师兄只带人进去，不带人出来。人们说他的灯是不亮的，说跟他走的人，有些再也没有回家。她不同人争，一趟一趟地进去接。\n上个月在雾最深的地方，她的手落在了一副肩膀上，微微向左偏着。\n两个人都没有出声，就这么走了一段。快到山口时，那副肩膀轻轻地从她手底下滑了出去。\n她站在那里，手还悬在半空，觉得右边没有风。'}
 };
-/* [开始的秒数, 画面, 歌词]。画面：一个 id 是单人；几个 id 是群像；@ 开头是风景（art/w-*.webp）；空的是片名 */
+/* [开始的秒数, 画面, 歌词]。画面：一个 id 是单人；几个 id 是群像；@ 开头是场景（art/s-*.webp）；空的是片名。单人的背景是那句歌词的场景（art/v-角色id.webp），主体画在哪边由 tools/draw.py 定：排在第单数个的立绘在右、场景主体在左，双数的反过来；没有立绘的人场景主体就在立绘的位置 */
 const V1 = 'axu ali guting luoqi jiugao wenbo shigong leidatong baidu shenxian songxiao jitong yanguan lugeng panshen jichanggeng'.split(' '), V2 = 'tiange fuzai jichi jiazhen zhengzhi zhaisheng ouhe manger denghua yindi douhan sufu'.split(' '), ALL = [...V1, ...V2];
 const solo = (ids, rows) => rows.map(([t, w], i) => [t, [ids[i]], w]), CH = ['一人一盏灯，一灯一锋芒', '百家的故事，烧成一片光', '潮来就迎浪，楼高就敢上', '今夜同登场，各凭胆量'];
 const chorus = (ids, ts) => ts.map((t, i) => { const n = ids.length / 4; return [t, ids.slice(i * n, i * n + n), CH[i]]; });
 const CUES = [[0, '', ''],
   ...solo(V1, [[18, '红风筝背在肩上，线不肯放'], [21.2, '琉璃吹得薄如霜，一敲就响'], [24.88, '怀表停在那天，等一人归航'], [28.16, '金簪一插，满桌筹码推上'], [32.08, '四十年钟声，敲开雾茫茫'], [35.36, '一碗热粥，暖过整条街巷'], [38.8, '塌下来的堤，我用肩来扛'], [42.4, '捂住耳朵，烟花开满天上'],
     [46.32, '一支长桨，渡过两岸苍茫'], [49.44, '丝线牵着木偶，影子一双'], [52.8, '箫声穿雾，引船回到岸旁'], [56.16, '伞骨藏箭，替人挡住风浪'], [60.48, '铜盾一横，港门为谁敞'], [63.52, '铜锣一声，街灯一盏盏亮'], [66.88, '捞遍满湾家当，自家门不敢望'], [69.92, '灯油算了五遍，烧不到天亮']]),
-  [74.24, '@gang', '四十九级台阶，踏着潮声上'], [77.6, '@gang', '没有人回头，没有人退让'], [81.12, '@gang', '今夜每个名字，都要被灯照亮'],
-  ...chorus(V1, [88.64, 92, 95.44, 98.8]), [103.5, '@map', ''],
+  [74.24, '@steps', '四十九级台阶，踏着潮声上'], [77.6, '@climb', '没有人回头，没有人退让'], [81.12, '@names', '今夜每个名字，都要被灯照亮'],
+  ...chorus(V1, [88.64, 92, 95.44, 98.8]), [103.5, '@river', ''],
   ...solo(V2, [[116.72, '石灰一线，画穿六道高墙'], [119.76, '落榜十一回，提笔再来一场'], [123.28, '六盏灯都灭了，再造第七盏光'], [126.72, '换张面孔，戏里谁在吟唱'], [130.32, '堤决口那天，抱着沙袋先上'], [133.84, '沙丘纵身，风起就能飞翔'],
     [137.44, '一声号子，压过滔天巨浪'], [140.48, '披上旧熊皮，才敢站在前方'], [144.48, '夜归的渔船，隔多远都护航'], [148, '一滴灯油，带给远方的娘'], [151.52, '冰封那条船，她年年去守望'], [154.64, '看不见的人，替你听遍四方']]),
-  [158.72, '@gang', '四十九级台阶，踏着潮声上'], [162.32, '@gang', '没有人回头，没有人退让'], [165.84, '@gang', '今夜每个名字，都要被灯照亮'],
-  ...chorus(V2, [173.36, 176.72, 180.16, 183.52]), [188.3, '@chuan', ''],
-  [200.96, '@gang', '有人想守住，这一港灯光'], [204.48, '@yuan', '有人想带走，一点火回乡'], [208, '@wan', '有人想熄灯，看海上月亮'], [211.76, '@cheng', '有人把答案，压在心上'], [215.28, '@map', '没有谁是恶人，没有谁该退场'],
-  ...chorus(ALL, [222.8, 226.08, 229.36, 232.88]), [236.4, ALL, '落灯也不忘，彼此的模样'], [239.44, ALL, '来年潮灯夜，再聚一堂'], [241.26, '@gang', '楼上灯未灭，楼下潮正涨'], [243.2, '', '下一位登楼的人，请登场']];
+  [158.72, '@steps', '四十九级台阶，踏着潮声上'], [162.32, '@climb', '没有人回头，没有人退让'], [165.84, '@names', '今夜每个名字，都要被灯照亮'],
+  ...chorus(V2, [173.36, 176.72, 180.16, 183.52]), [188.3, '@band', ''],
+  [200.96, '@keep', '有人想守住，这一港灯光'], [204.48, '@home', '有人想带走，一点火回乡'], [208, '@moon', '有人想熄灯，看海上月亮'], [211.76, '@heart', '有人把答案，压在心上'], [215.28, '@eight', '没有谁是恶人，没有谁该退场'],
+  ...chorus(ALL, [222.8, 226.08, 229.36, 232.88]), [236.4, ALL, '落灯也不忘，彼此的模样'], [239.44, ALL, '来年潮灯夜，再聚一堂'], [241.26, '@tide', '楼上灯未灭，楼下潮正涨'], [243.2, '@door', '下一位登楼的人，请登场']];
 
 /* k 是工具：HEROES、FAC、ART、SND、PLACES、soon（没有立绘时的占位）、read（读全文）、reading（故事是不是开着） */
 let stop = null;
@@ -68,16 +68,16 @@ function play(box, k) {
   if (stop) stop(); const who = id => k.HEROES[id] || GUESTS[id], at = id => k.PLACES[(CD.TALES[id] || GUESTS[id]).at], src = k.ART.src;
   const pic = (id, big) => k.HEROES[id] ? `<span class="pp" style="background-image:url(${src('h-' + id)})"><img src="${src((big ? 'f-' : 'h-') + id)}" alt="${who(id).n}"></span>` : `<span class="pp">${k.soon(GUESTS[id])}</span>`;
   const scene = n => `<i class="pbg" style="background-image:url(${src(n)})"></i>`;
-  const one = id => { const h = who(id), P = at(id); return `${scene('w-' + P.art)}<div class="pfig">${pic(id, true)}</div><button class="ptx" style="--f:${k.FAC[h.fac]}" data-id="${id}"><em>${P.n}</em><b>${h.n}</b><i>${h.title}</i><span>${BRIEF[id] || GUESTS[id].brief}。</span><u>读全文</u></button>`; };
+  const one = id => { const h = who(id), P = at(id); return `${scene('v-' + id)}${k.HEROES[id] ? `<div class="pfig">${pic(id, true)}</div>` : '<b class="wait">待加入游戏</b>'}<button class="ptx" style="--f:${k.FAC[h.fac]}" data-id="${id}"><em>${P.n}</em><b>${h.n}</b><i>${h.title}</i><span>${BRIEF[id] || GUESTS[id].brief}。</span><u>读全文</u></button>`; };
   const many = ids => `${scene('bg')}<div class="pwall n${ids.length}">${ids.map((id, i) => `<div style="--i:${i}">${pic(id, ids.length < 5)}<b>${who(id).n}</b></div>`).join('')}</div>`;
-  const view = c => !c[1] ? `${scene('bg')}<div class="pname"><b>同上灯楼</b><span>潮灯夜 · 人物展览</span></div>` : Array.isArray(c[1]) ? c[1].length > 1 ? many(c[1]) : one(c[1][0]) : scene('w-' + c[1].slice(1));
-  const need = c => !Array.isArray(c[1]) ? [c[1] ? 'w-' + c[1].slice(1) : 'bg'] : c[1].flatMap(id => [...(k.HEROES[id] ? c[1].length < 5 ? ['h-' + id, 'f-' + id] : ['h-' + id] : []), ...(c[1].length < 2 || !k.HEROES[id] ? ['w-' + at(id).art] : [])]);
+  const view = c => !c[1] ? `${scene('bg')}<div class="pname"><b>同上灯楼</b><span>潮灯夜 · 人物展览</span></div>` : Array.isArray(c[1]) ? c[1].length > 1 ? many(c[1]) : one(c[1][0]) : scene('s-' + c[1].slice(1));
+  const need = c => !Array.isArray(c[1]) ? [c[1] ? 's-' + c[1].slice(1) : 'bg'] : c[1].flatMap(id => [...(c[1].length < 2 ? ['v-' + id] : []), ...(k.HEROES[id] ? c[1].length < 5 ? ['h-' + id, 'f-' + id] : ['h-' + id] : []), ...(c[1].length > 1 && !k.HEROES[id] ? ['w-' + at(id).art] : [])]);
   box.innerHTML = '<div class="pst"></div><p class="ply" aria-live="off"></p><p class="phint">点击画面空白处退出展览</p><i class="pbar"></i>'; const [st, ly, , bar] = box.children, got = new Set();
-  let n = -1, t = 0, last = performance.now(), began = last, held = false, raf = 0, side = 0;
+  let n = -1, t = 0, last = performance.now(), began = last, held = false, raf = 0;
   const end = CUES[CUES.length - 1][0] + 9;
   function turn(i) {
     const c = CUES[i], old = CUES[n]; n = i;
-    if (!old || String(old[1]) !== String(c[1])) { for (const e of st.children) { e.classList.add('out'); setTimeout(() => e.remove(), 700); } const s = document.createElement('section'); s.className = Array.isArray(c[1]) && c[1].length === 1 ? 'solo ' + (side++ % 2 ? 'rt' : 'lf') : ''; s.innerHTML = view(c); st.append(s); }
+    if (!old || String(old[1]) !== String(c[1])) { for (const e of st.children) { e.classList.add('out'); setTimeout(() => e.remove(), 700); } const s = document.createElement('section'); s.className = Array.isArray(c[1]) && c[1].length === 1 ? 'solo ' + (ALL.indexOf(c[1][0]) % 2 ? 'rt' : 'lf') + (k.HEROES[c[1][0]] ? '' : ' none') : ''; s.innerHTML = view(c); st.append(s); }
     ly.textContent = c[2]; ly.style.animation = 'none'; void ly.offsetWidth; ly.style.animation = '';
     k.ART.load([1, 2, 3].flatMap(d => need(CUES[(i + d) % CUES.length])).filter(x => !got.has(x) && got.add(x)));
   }
