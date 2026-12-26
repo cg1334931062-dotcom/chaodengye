@@ -202,6 +202,7 @@ def check(*nos):
             if not re.search(rf"^test\('{s['名']}.*「{k['名']}」", rules, re.M): bad.append(f"{s['名']}「{k['名']}」没有测试")
         if len(h['skills']) != len(s['技能']): bad.append(s['名'] + ' 技能数对不上')
     world = open(GAME + '/js/world.js', encoding='utf-8').read(); live = {h['n'] for h in D['H'].values()}
+    if l := [n for n in live if f"{{n: '{n}'" in open(GAME + '/js/show.js', encoding='utf-8').read()]: bad.append(f'{l} 已经上线：js/show.js 里 GUESTS 的那条挪到 BRIEF，id 和 heroes.js 一致')
     if l := [p['名'] for p in load(f'{ROOT}/worldbook/人物表.json') if p['名'] not in live and p['名'] in world]: bad.append(f'故事里提到了还没登场的角色 {l}')
     for i in D['H']:
         if i not in D['T']: bad.append(f"{D['H'][i]['n']} 没有故事，补进 js/world.js")

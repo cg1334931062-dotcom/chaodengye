@@ -31,21 +31,25 @@ if (!node) { document.addEventListener('visibilitychange', () => { if (!ac) retu
 /* ---------- 音乐：五声音阶随机游走，每八拍落回主音 ---------- */
 function tone(f, t, dur, v, type) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g); g.connect(W.music); o.start(t); o.stop(t + dur + .05); }
 const SC = [146.8, 174.6, 196, 220, 261.6, 293.7, 349.2, 392, 440, 523.3]; let pos = 4;
-function tick() { if (tune && !sad.has(tune) || !on || !vol.music || document.hidden || ac.state !== 'running') return; const b = step++ % 16, t = now() + .02; if (b === 0) { tone(73.4, t, 3.4, .5, 'sine'); pos = [2, 4, 5][step % 3]; } if (b === 8) tone([98, 110, 87.3][(step >> 4) % 3], t, 3, .42, 'sine');
+function tick() { if (held || tune && !sad.has(tune) || !on || !vol.music || document.hidden || ac.state !== 'running') return; const b = step++ % 16, t = now() + .02; if (b === 0) { tone(73.4, t, 3.4, .5, 'sine'); pos = [2, 4, 5][step % 3]; } if (b === 8) tone([98, 110, 87.3][(step >> 4) % 3], t, 3, .42, 'sine');
   if (b % 2 === 0 ? Math.random() < .68 : Math.random() < .2) { pos = Math.max(0, Math.min(9, pos + [-2, -1, -1, 1, 1, 2][Math.random() * 6 | 0])); tone(SC[pos], t, 1.7, .3, 'triangle'); tone(SC[pos] * 2, t, .7, .07, 'sine'); } }
 /* ---------- 歌：哪一页放哪首由 ui.js 定，换页时淡入淡出，回来接着上次的地方唱。取不到就退回合成的音乐 ---------- */
-let tune = '', cur = null; const spot = {}, sad = new Set(), getting = new Map(), raw = new Map(), tideV = () => tune && !sad.has(tune) ? 0 : .7 * curve(vol.music);
+let tune = '', cur = null, held = false; const spot = {}, sad = new Set(), getting = new Map(), raw = new Map(), tideV = () => tune && !sad.has(tune) ? 0 : .7 * curve(vol.music);
 function decode(b) { const OC = root.OfflineAudioContext || root.webkitOfflineAudioContext; let c; try { c = new OC(2, 1, 32000); } catch (e) { c = ac; } /* 降到 32000 赫兹，手机上省内存 */ return new Promise((ok, no) => { const r = c.decodeAudioData(b, ok, no); if (r) r.then(ok, no); }); }
 /* 整首取下来再放：联机服务器和本地缓存都不支持分段取，Safari 直接放文件会没声音 */
 function bytes(k) { let p = raw.get(k); if (!p) { p = fetch(document.getElementById('song-' + k).href).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); raw.set(k, p); p.catch(() => raw.delete(k)); } return p; }
 function fetchSong(k) { let p = getting.get(k); if (!p) { p = bytes(k).then(b => { raw.delete(k); return decode(b); }); getting.set(k, p); const done = () => getting.delete(k); p.then(done, done); } return p; }
 function hush() { if (!cur) return; const {k, s, g, at, d} = cur, t = now(); spot[k] = (t - at) % d; cur = null; g.gain.setTargetAtTime(0, t, .35); s.onended = () => g.disconnect(); s.stop(t + 2); }
 function sing() {
-  if (!ac) return; W.tide.gain.setTargetAtTime(tideV(), now(), .4); if (!tune) { hush(); return; } if (cur && cur.k === tune || !on || !vol.music) return; const k = tune;
-  fetchSong(k).then(b => { if (tune !== k || cur && cur.k === k) return; hush(); const s = ac.createBufferSource(), g = ac.createGain(), t = now(), from = spot[k] || 0; s.buffer = b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, from ? .5 : .05); s.connect(g); g.connect(W.song); s.start(t, from); cur = {k, s, g, at: t - from, d: b.duration}; sad.delete(k); W.tide.gain.setTargetAtTime(0, t, .4); })
+  if (!ac || held) return; W.tide.gain.setTargetAtTime(tideV(), now(), .4); if (!tune) { hush(); return; } if (cur && cur.k === tune || !on || !vol.music) return; const k = tune;
+  fetchSong(k).then(b => { if (held || tune !== k || cur && cur.k === k) return; hush(); const s = ac.createBufferSource(), g = ac.createGain(), t = now(), from = spot[k] || 0; s.buffer = b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, from ? .5 : .05); s.connect(g); g.connect(W.song); s.start(t, from); cur = {k, s, g, at: t - from, d: b.duration}; sad.delete(k); W.tide.gain.setTargetAtTime(0, t, .4); })
     .catch(() => { if (tune === k) hush(); sad.add(k); W.tide.gain.setTargetAtTime(tideV(), now(), .4); });
 }
 function song(k) { if (k === tune) return; tune = k; sad.delete(k); sing(); }
+/* 人物展览用：again 从头放；at 放到第几秒（没在放是 null）；hold 停住，松开后接着放；quiet 这首歌现在出不了声 */
+function again(k) { if (cur && cur.k === k) hush(); spot[k] = 0; if (k === tune) sing(); else song(k); }
+const at = k => cur && cur.k === k ? Math.max(0, now() - cur.at) % cur.d : null, quiet = k => !ac || !on || !vol.music || sad.has(k);
+function hold(v) { held = v; if (v) hush(); else sing(); }
 /* 浏览器一般要等第一次点击才准出声；常来的人可能已被放行，那就一打开就放 */
 function greet() { const AC = root.AudioContext || root.webkitAudioContext; if (ac || !on || !vol.music || !AC) return; bytes('main').catch(() => {}); /* 先取好，一点就能唱 */ const c = new AC(); setTimeout(() => { const ok = c.state === 'running'; c.close().catch(() => {}); if (ok) init(); }, 400); }
 function duck(to, sec) { const g = W.duck.gain, t = now(); g.cancelScheduledValues(t); g.setTargetAtTime(to, t, .04); g.setTargetAtTime(1, t + sec, .35); }
@@ -98,7 +102,7 @@ function score(e, me) {
   }
   return out;
 }
-CD.AUDIO = {init, load, score, wire, duck, song, greet, get singing() { return cur ? cur.k : ''; }, port: () => ac && W ? {ac, W} : null, get vol() { return vol; }, get on() { return on; },
+CD.AUDIO = {init, load, score, wire, duck, song, again, spot: at, hold, quiet, greet, get singing() { return cur ? cur.k : ''; }, port: () => ac && W ? {ac, W} : null, get vol() { return vol; }, get on() { return on; },
   play(k, o) { try { play(k, o); } catch (e) { /* 声音失败不影响对局 */ } },
   /* pan：-1 最左，1 最右；fast：快速模式，延后和余音都收短 */
   ev(e, me, pan = 0, fast = false) { try { for (const [k, v, at] of score(e, me)) play(k, {v, pan, at: at * (fast ? .5 : 1), room: !fast}); } catch (x) { /* 同上 */ } },
