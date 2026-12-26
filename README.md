@@ -103,7 +103,8 @@ flowchart LR
 | `server/` | 联机服务，规则在服务器上跑。在 `online` 分支，见[说明](https://github.com/cg1334931062-dotcom/chaodengye/blob/online/server/README.md) |
 | `js/world.js` | 世界观、地图和每名角色的来历 |
 | `js/art.js`、`js/assets.js`、`art/` | 取图、裁切和图片。`assets.js` 由脚本生成，不要手改 |
-| `js/audio.js`、`js/sounds.js` | 播放、混音，以及每种音效的合成配方，没有音频文件 |
+| `js/audio.js`、`js/sounds.js` | 播放、混音，以及每种音效的合成配方，音效没有音频文件 |
+| `music/` | 两首歌：主题曲《再借一年》（首页、世界故事），群像曲《同上灯楼》（选角色、角色介绍）。哪一页放哪首在 `js/ui.js` 的 `TUNE` |
 | `js/speech.js`、`js/lines.js`、`voice/` | 角色语音：什么时候说哪句、台词表、录音文件。`lines.js` 由脚本生成，不要手改 |
 | `sw.js` | 把图片、脚本这类文件存在浏览器里，再次打开不用重新下载 |
 | `test/` | 规则、自对局、音效、语音、界面五种测试；`online` 分支另有联机房间和联机界面两种 |
@@ -114,9 +115,9 @@ flowchart LR
 | 部分 | 许可证 | 别人可以做什么 |
 | --- | --- | --- |
 | 代码：`js/`（下一行列出的内容除外）、`server/`、`test/`、`tools/`、`style.css` 等 | [MIT](LICENSE) | 随意使用、修改、商用，保留版权声明即可 |
-| 内容：`art/`、`voice/`、`docs/img/`、`js/world.js` 里的文字，以及角色的名字、称号、台词、技能名和说明 | [CC BY-NC-SA 4.0](LICENSE-CONTENT) | 署名后可以转载、改编，不得商用，改编后要用同样的许可证 |
+| 内容：`art/`、`voice/`、`music/`、`docs/img/`、`js/world.js` 里的文字，以及角色的名字、称号、台词、技能名和说明 | [CC BY-NC-SA 4.0](LICENSE-CONTENT) | 署名后可以转载、改编，不得商用，改编后要用同样的许可证 |
 | 字体：`font/` | SIL OFL 1.1 | 见 `font/` 里的协议 |
 
 - 署名写“潮灯夜”，并附上本仓库的链接。想商用内容部分，请先[开一个 issue](https://github.com/cg1334931062-dotcom/chaodengye/issues/new?template=idea.yml) 问一声。
-- 立绘、牌面和风景图由图像模型生成。角色语音由 AI 合成（小米 MiMo-V2.5-TTS）。
+- 立绘、牌面和风景图由图像模型生成。角色语音由 AI 合成（小米 MiMo-V2.5-TTS）。两首歌由 AI 生成（HappyShrimp）。
 - 字体裁自[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)和[马善政楷书](https://github.com/googlefonts/mashanzheng)，均按 SIL OFL 1.1 使用。
