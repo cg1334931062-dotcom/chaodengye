@@ -126,9 +126,10 @@ function browse() {
 /* 人物展览：先放展览，点空白处退出，下面就是角色列表。内容在 show.js，点进来才取 */
 let paradeP = null, paradeOff = false;
 const soon = h => `<span class="soon" style="background-image:url(${ART.src('w-' + PLACES[h.at].art)})"><b>待加入游戏</b></span>`; // 还没做进游戏的人，立绘的位置
-const paraded = () => paradeP ||= lore().then(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = $('parade-js').href; s.onload = ok; s.onerror = no; document.head.append(s); })).catch(e => { paradeP = null; throw e; });
+const paraded = () => paradeP ||= Promise.all([lore(), new Promise((ok, no) => { const s = document.createElement('script'); s.src = $('parade-js').href; s.onload = ok; s.onerror = no; document.head.append(s); })]).catch(e => { paradeP = null; throw e; });
+addEventListener('load', () => setTimeout(() => paraded().catch(() => {}), 1500)); // 首页载完，趁空闲先取好文字，点进来不用等
 function parade() {
-  const box = $('parade'); SND.init(); paradeOff = false; box.innerHTML = ''; box.hidden = false; box.onclick = () => { paradeOff = true; box.hidden = true; };
+  const box = $('parade'); SND.init(); paradeOff = false; box.innerHTML = `<i class="pbg" style="background-image:url(${ART.src('bg')})"></i><div class="pname"><b>同上灯楼</b><span>潮灯夜 · 人物展览</span></div><p class="phint">点击画面空白处退出展览</p>`; /* 内容没取到之前先放片名 */ box.hidden = false; box.onclick = () => { paradeOff = true; box.hidden = true; };
   paraded().then(() => { if (!paradeOff) CD.SHOW.play(box, {HEROES, FAC, ART, SND, PLACES, soon, read: id => tale(id), reading: () => !$('modal').hidden}); }, () => { box.hidden = true; });
 }
 function grid() {
