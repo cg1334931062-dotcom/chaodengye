@@ -317,8 +317,12 @@ function cards() {
 }
 /* 别人放在这名角色身上的标记，说法写在 heroes.js 的 mark() 里 */
 const marks = p => Object.entries(CD.MARKS).filter(([k]) => Array.isArray(p.m[k]) ? p.m[k].length : p.m[k]);
+/* 限定技、使命技的状态：头像小签上的短字，和点开后的整句 */
+const PACT = {ready: ['未用', '还没用，每局一次'], live: ['生效中', '已用，正在生效'], spent: ['已用', '已经用掉'], doing: ['进行中', '还在进行'], won: ['成功', '已成功'], lost: ['失败', '已失败']};
+const pacts = p => p.sk.map(k => [k, CD.skillState(G, p, k)]).filter(x => x[1]);
+const pactSay = (k, s) => `${k.once ? '限定技' : '使命技'}「${k.n}」${PACT[s][1]}`;
 function status(p) {
-  const st = []; if (p.veil) st.push('隐匿中：没有技能和体力值，自己的回合开始时，或要扣减体力时登场，那次扣减会被防止'); if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[CD.jk(j)].n}】`).join('')); if (p.link) { const l = G.ps.filter(q => q !== p && q.alive && q.link); st.push(`【${KINDS.cable.n}】横置中：受到火焰或雷电伤害后解开，${l.length ? '并把伤害传给' + l.map(q => q === me ? '你' : q.n).join('、') : '再有别人横置，伤害就会传过去'}`); } if (p.stun) st.push('翻面中：下个回合跳过，并翻回正面'); for (const [k, M] of marks(p)) st.push(M.say(p.m[k]));
+  const st = []; if (p.veil) st.push('隐匿中：没有技能和体力值，自己的回合开始时，或要扣减体力时登场，那次扣减会被防止'); if (p.judge.length) st.push('判定区有' + p.judge.map(j => `【${KINDS[CD.jk(j)].n}】`).join('')); if (p.link) { const l = G.ps.filter(q => q !== p && q.alive && q.link); st.push(`【${KINDS.cable.n}】横置中：受到火焰或雷电伤害后解开，${l.length ? '并把伤害传给' + l.map(q => q === me ? '你' : q.n).join('、') : '再有别人横置，伤害就会传过去'}`); } if (p.stun) st.push('翻面中：下个回合跳过，并翻回正面'); for (const [k, x] of pacts(p)) st.push(pactSay(k, x)); for (const [k, M] of marks(p)) st.push(M.say(p.m[k]));
   if (p.t.only) st.push('本回合只能对' + p.t.only.map(t => t.n).join('、') + '用牌'); const ban = Object.keys(p.ban).filter(s => p.ban[s]).map(s => CD.SLOTS[s]); if (ban.length) st.push('没有' + ban.join('、') + '栏');
   return st;
 }
@@ -621,13 +625,13 @@ function judges(el, p) {
 }
 /* 滚雷劈下来 */
 function strike(p) { const d = document.createElement('div'); d.className = 'strike'; d.innerHTML = '<svg viewBox="0 0 60 120" aria-hidden="true"><path d="M36 0 14 62h15L20 120 50 48H33L46 0z"/></svg>'; seats[p.i].append(d); setTimeout(() => d.remove(), 700); }
-/* 横置和翻面直接画在牌上，不用标签。头像右上角：红色是会影响行动的状态，全部显示；灰色是技能标记，最多两个，其余点开看 */
+/* 横置和翻面直接画在牌上，不用标签。头像右上角：红色是会影响行动的状态，全部显示；灰色是技能标记，最多两个，其余点开看；带“限”“命”圆印的是限定技和使命技，一直显示 */
 function tags(p) {
   if (!p.alive) return ''; const bad = [], mk = [], S = p.m;
   for (const [k, M] of marks(p)) if (M.bad) bad.push(M.tag(S[k]));
   for (const k of p.sk) { const b = k.badge && k.badge(p); if (b) mk.push(`${b[0]} ${b[1]}`); }
   for (const [k, M] of marks(p)) if (!M.bad && M.tag) mk.push(M.tag(S[k]));
-  const more = mk.length > 2 ? mk.length - 1 : 0; return bad.map(x => `<span class="bad">${x}</span>`).join('') + (more ? mk.slice(0, 1) : mk).map(x => `<span>${x}</span>`).join('') + (more ? `<span>+${more}</span>` : '');
+  const more = mk.length > 2 ? mk.length - 1 : 0; return bad.map(x => `<span class="bad">${x}</span>`).join('') + pacts(p).map(([k, x]) => `<span class="pact ${x}"><i>${k.once ? '限' : '命'}</i><b>${k.n}</b><em>${PACT[x][0]}</em></span>`).join('') + (more ? mk.slice(0, 1) : mk).map(x => `<span>${x}</span>`).join('') + (more ? `<span>+${more}</span>` : '');
 }
 function render() {
   if (!G) return; const s = state(), play = !!(req && req.t === 'play'), ar = aims(), busy = now && !play && !G.over, hit = new Map(busy && !(sel && sel.targets.length) ? now.ts.map(p => [p, now.tone]) : ar.map(x => [x[1], x[2]]));
@@ -636,7 +640,7 @@ function render() {
   if (!ph.hidden) { ph.classList.toggle('me', G.cur === me); put($('who'), `<div data-t="${G.turnNo}"><span class="fc" style="--f:${FAC[G.cur.h.fac]}">${ART.face(G.cur.h.id)}</span><b>${G.cur === me ? '你' : G.cur.n}的回合</b></div>`); [...$('steps').children].forEach((x, i) => { x.className = i === at ? 'on' : i < at ? 'done' : ''; }); }
   G.ps.forEach((p, i) => { const el = seats[i], h = hd(p); if (el._id !== h.id) { el._id = h.id; el.style.setProperty('--f', FAC[h.fac]); el.querySelector('.por').innerHTML = ART.portrait(h.id); el.querySelector('.n1 b').textContent = h.n; }
     const role = p.shown || p === me ? p.role : guess[i], can = s.targets.includes(p), on = !!(sel && sel.targets.includes(p)), C = (n, v) => el.classList.toggle(n, !!v);
-    C('turn', p === me && G.cur === me && p.alive && !G.over); C('dead', !p.alive); C('link', p.alive && p.link); if (el._over !== p.stun) { if (el._over !== undefined && !calm && p.alive) el.querySelector('.fl').animate([{transform: 'none'}, {transform: 'scaleX(0) skewY(7deg)', easing: 'ease-out'}, {transform: 'none'}], {duration: 520, easing: 'ease-in'}); el._over = p.stun; C('over', p.stun); } el.setAttribute('aria-label', h.n + (p.link ? '，横置' : '') + (p.stun ? '，翻面' : '')); C('dying', p.alive && p.hp <= 0); C('can', can && !on); C('dim', p.alive && !can && p !== me && s.targets.length); C('src', busy && now.src === p && p.alive); for (const t of ['harm', 'help', 'gold']) C('to-' + t, p.alive && (hit.get(p) || (on ? 'gold' : '')) === t);
+    C('turn', p === me && G.cur === me && p.alive && !G.over); C('dead', !p.alive); C('link', p.alive && p.link); if (el._over !== p.stun) { if (el._over !== undefined && !calm && p.alive) el.querySelector('.fl').animate([{transform: 'none'}, {transform: 'scaleX(0) skewY(7deg)', easing: 'ease-out'}, {transform: 'none'}], {duration: 520, easing: 'ease-in'}); el._over = p.stun; C('over', p.stun); } el.setAttribute('aria-label', h.n + (p.link ? '，横置' : '') + (p.stun ? '，翻面' : '') + (p.alive ? pacts(p).map(([k, x]) => '，' + pactSay(k, x)).join('') : '')); C('dying', p.alive && p.hp <= 0); C('can', can && !on); C('dim', p.alive && !can && p !== me && s.targets.length); C('src', busy && now.src === p && p.alive); for (const t of ['harm', 'help', 'gold']) C('to-' + t, p.alive && (hit.get(p) || (on ? 'gold' : '')) === t);
     const rl = el.querySelector('.role'); rl.className = 'role ' + (role || '') + (role && !p.shown && p !== me ? ' guess' : ''); put(rl, role ? ROLES[role].c : '<i>?</i>');
     const hc = el.querySelector('.hc'), n = String(p.hand.length); if (hc.textContent !== n) { hc.textContent = n; if (!calm) hc.animate([{transform: 'scale(1.5)'}, {transform: 'none'}], 260); }
     pips(el.querySelector('.pips'), p); put(el.querySelector('.far'), play && p !== me && p.alive ? `距${G.dist(me, p)}` : '');
@@ -645,8 +649,8 @@ function render() {
   $('mine').className = req ? 'need' : '';
   // 技能与装备
   const as = me.alive ? G.actives(me) : [];
-  put($('skills'), as.map(k => `<button data-s="${k.id}">${k.n}</button>`).join('') + (me.alive ? G.eqs(me).map(c => `<span class="eqp" data-k="${c.k}">${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('') : ''));
-  for (const b of $('skills').querySelectorAll('[data-s]')) { const k = as.find(x => x.id === b.dataset.s), ok = play && G.skillOk(me, k); b.className = (ok ? 'use ' : '') + (sel && sel.skill === k ? 'on' : ''); b.onclick = () => { endArm = false; if (!ok) { if (!play) { detail(me); return; } sel = {cards: [], targets: [], skill: null, why: k}; SND.play('nope'); render(); return; } sel = {cards: [], targets: [], skill: sel.skill === k ? null : k}; SND.play('pick'); autoTarget(); render(); }; }
+  put($('skills'), as.map(k => `<button data-s="${k.id}">${k.once ? `<i class="seal">限</i>` : ''}${k.n}</button>`).join('') + (me.alive ? G.eqs(me).map(c => `<span class="eqp" data-k="${c.k}">${ART.icon(c.k)}${KINDS[c.k].n}</span>`).join('') : ''));
+  for (const b of $('skills').querySelectorAll('[data-s]')) { const k = as.find(x => x.id === b.dataset.s), ok = play && G.skillOk(me, k); b.className = (ok ? 'use ' : '') + (CD.skillState(G, me, k) === 'spent' ? 'spent ' : '') + (sel && sel.skill === k ? 'on' : ''); b.onclick = () => { endArm = false; if (!ok) { if (!play) { detail(me); return; } sel = {cards: [], targets: [], skill: null, why: k}; SND.play('nope'); render(); return; } sel = {cards: [], targets: [], skill: sel.skill === k ? null : k}; SND.play('pick'); autoTarget(); render(); }; }
   hand(s);
   /* 【开市】在台面上直接挑 */
   const pcs = now && now.pool ? $('played').querySelectorAll('.pc') : []; pcs.forEach((el, i) => { const c = now.pool[i].c, can = !!(req && req.pool && s.cards.includes(c)); el.classList.toggle('can', can); el.classList.toggle('sel', can && sel.cards.includes(c)); el.firstChild.onclick = can ? () => clickCard(c) : null; });
