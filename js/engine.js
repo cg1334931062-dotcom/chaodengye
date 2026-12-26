@@ -362,7 +362,7 @@ class Game {
     const all = this.others(p), o = all.filter(t => this.can(p, t)); if (all.length && !o.length) return '本回合不能对其他人用牌';
     return (o.length < all.length ? '你能选的人里，' : '') + ({hit: '没有人在你的攻击范围内', snatch: '距离 1 以内没有人有牌可拿', toss: '没有人有牌可弃', blaze: '没有人有手牌', borrow: o.some(t => t.eq.w) ? '装备了武器的人都打不到别人' : '没有人装备武器', fog: '每个人的判定区里都有【困雾】', famine: o.some(t => this.dist(p, t) <= 1) ? '距离 1 以内的人都有【断炊】了' : '距离 1 以内没有人', lantern: '没有人受伤', salve: '没有人受伤'}[k] || '没有可以选的目标');
   }
-  whySkill(p, s) { return !s.act ? '条件满足时会自动发动，或者来问你' : s.act.why ? s.act.why(this, p) : '现在还不满足发动条件'; }
+  whySkill(p, s) { return !s.act ? '条件满足时会自动发动，或者来问你' : s.act.targets && s.act.can?.(this, p) && !this.hasTarget(p, s) ? '现在没有可以选的人' : s.act.why ? s.act.why(this, p) : '现在还不满足发动条件'; }
   async use(p, c, ts, o = {}) {
     const k = o.as || this.kind(p, c), K = CD.KINDS[k]; if (k === 'poison') return this.gift(p, ts[0], c); await this.take(p, c); c.held = false;
     if (k === 'cable' && !ts.length) { this.disc.push(c); this.log(`${this.nm(p)}重铸${this.cn(c)}`); await this.draw(p, 1); return; }
@@ -489,7 +489,9 @@ class Game {
     this.step++; await this.playDone(p);
   }
   async playDone(p) { if (p.alive && !this.over) await this.each(p, 'playEnd'); if (p.alive && !this.over) await this.all('seePlayEnd', p); }
-  skillOk(p, s) { return !!s.act && (!s.act.can || !!s.act.can(this, p)); }
+  /* 主动技现在能不能发动：条件满足，而且要选目标的至少有一个人可选 */
+  skillOk(p, s) { return !!s.act && (!s.act.can || !!s.act.can(this, p)) && this.hasTarget(p, s); }
+  hasTarget(p, s) { const t = s.act.targets; if (!t) return true; const min = typeof t.min === 'function' ? t.min(this, p, []) : t.min; return !min || this.alive().some(q => t.f(this, p, q)); }
   async turn(p) {
     this.cur = p; this.turnNo++; this.phase(p.stun ? '' : 'start'); for (const q of this.ps) q.t = {}; this.log(`—— ${p.n}的回合 ——`, 'turn', {p: p.i, hp: this.ps.map(q => !q.alive ? 0 : q.veil ? 99 : q.hp) /* 隐匿的体力不公开，写 99，走势图按满体力画 */}); await this.ev('turn', {p});
     if (p.stun) { await this.turnOver(p, '翻回正面，跳过这个回合'); return; }
