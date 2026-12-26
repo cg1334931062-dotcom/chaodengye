@@ -46,6 +46,7 @@ flowchart LR
 | 规则、技能、电脑打法 | `node test/sim.js 300 8`，后面可以加角色 id，让其每局都上场 |
 | 联机，或技能让牌、标记留在角色身上 | 在 `online` 分支上先 `(cd server && npm ci)`，再 `node test/room.js 40` 和 `node test/online.js 3` |
 | 音效，或加了新牌、新角色 | `node test/sound.js` |
+| 语音、台词，或改了技能的发动说明 | `node test/speech.js` |
 | 界面，或加了新角色 | `node test/browser.js 5`，自动随机点完 5 局，查报错和卡住 |
 
 `browser.js` 和 `online.js` 要用浏览器，先装一次 Playwright；其余的只要有 Node.js：

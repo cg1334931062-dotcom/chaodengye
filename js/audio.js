@@ -3,13 +3,13 @@
 (function (root) {
 'use strict';
 const CD = root.CD = root.CD || {}, node = typeof document === 'undefined';
-let ac, W, noiseBuf, on = true, step = 0, vol = {music: .7, fx: .7}; const curve = v => v * v / .49; // 滑条 0.7 是原来的音量
+let ac, W, noiseBuf, on = true, step = 0, vol = {music: .7, fx: .7, voice: .8}; const curve = v => v * v / .49; // 滑条 0.7 是原来的音量
 const now = () => ac.currentTime;
 /* 搭线路。测试时可以换成离线的声卡 */
 function wire(ac) {
   const G = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, w = {};
   w.master = G(1, ac.destination); const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 8; c.ratio.value = 4; c.attack.value = .004; c.release.value = .18; c.connect(w.master);
-  w.fx = G(curve(vol.fx) * 1.1, c); w.duck = G(1, w.master); w.music = G(.21 * curve(vol.music), w.duck); w.tide = G(.7 * curve(vol.music), w.duck);
+  w.fx = G(curve(vol.fx) * 1.1, c); w.say = G(curve(vol.voice), c); /* 角色语音，js/speech.js 用 */ w.duck = G(1, w.master); w.music = G(.21 * curve(vol.music), w.duck); w.tide = G(.7 * curve(vol.music), w.duck);
   const L = ac.sampleRate * 1.3 | 0, ir = ac.createBuffer(2, L, ac.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let y = 0; for (let i = 0; i < L; i++) { const x = i / L; y += (Math.random() * 2 - 1 - y) * (.5 - .38 * x); d[i] = i < 400 ? 0 : y * Math.pow(1 - x, 3.2); } }
   const cv = ac.createConvolver(); cv.buffer = ir; w.room = G(.34, cv); cv.connect(w.fx); return w;
 }
@@ -78,16 +78,16 @@ function score(e, me) {
     case 'debut': add(`sk:${p.h.id}:登场`); break;
     case 'scout': add(e.yes ? 'yes' : 'no'); break;
     case 'round': out.push(['round', 1, 0]); break; case 'die': out.push(['die', 1, 0]); break;
-    case 'heal': case 'shield': case 'flip': case 'miss': case 'block': case 'dying': case 'pool': case 'take': case 'gift': case 'bane': case 'show': case 'mark': add(e.t);
+    case 'heal': case 'shield': case 'flip': case 'miss': case 'block': case 'dying': case 'pool': case 'take': case 'gift': case 'bane': case 'show': case 'mark': add(e.t); break; case 'lost': add('mark');
   }
   return out;
 }
-CD.AUDIO = {init, load, score, wire, get vol() { return vol; }, get on() { return on; },
+CD.AUDIO = {init, load, score, wire, duck, port: () => ac && W ? {ac, W} : null, get vol() { return vol; }, get on() { return on; },
   play(k, o) { try { play(k, o); } catch (e) { /* 声音失败不影响对局 */ } },
   /* pan：-1 最左，1 最右；fast：快速模式，延后和余音都收短 */
   ev(e, me, pan = 0, fast = false) { try { for (const [k, v, at] of score(e, me)) play(k, {v, pan, at: at * (fast ? .5 : 1), room: !fast}); } catch (x) { /* 同上 */ } },
   audition(k) { init(); if (!ac) return; load().then(() => { duck(.12, 1.4); this.play(k, {}); }); },
   set(v) { on = v; if (W) W.master.gain.setTargetAtTime(v ? 1 : 0, now(), .02); },
-  level(k, v) { vol = {...vol, [k]: v}; if (W) { const t = now(); if (k === 'fx') W.fx.gain.setTargetAtTime(curve(v) * 1.1, t, .02); else { W.music.gain.setTargetAtTime(.21 * curve(v), t, .02); W.tide.gain.setTargetAtTime(.7 * curve(v), t, .02); } } }};
+  level(k, v) { vol = {...vol, [k]: v}; if (W) { const t = now(); if (k === 'voice') W.say.gain.setTargetAtTime(curve(v), t, .02); else if (k === 'fx') W.fx.gain.setTargetAtTime(curve(v) * 1.1, t, .02); else { W.music.gain.setTargetAtTime(.21 * curve(v), t, .02); W.tide.gain.setTargetAtTime(.7 * curve(v), t, .02); } } }};
 if (node) module.exports = CD.AUDIO;
 })(typeof window !== 'undefined' ? window : globalThis);

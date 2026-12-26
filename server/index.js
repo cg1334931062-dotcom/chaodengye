@@ -1,9 +1,9 @@
 /* 《潮灯夜》联机服务：发游戏网页，并在 /ws 接玩家。用法见 server/README.md。环境变量 PORT（默认 8080）、HOST（默认 127.0.0.1，前面放反向代理） */
 const http = require('http'), fs = require('fs'), path = require('path'), {randomInt} = require('crypto'), {WebSocketServer} = require('ws'), {Room, CD} = require('./room.js');
-const ROOT = path.resolve(__dirname, '..'), TYPE = {html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', woff2: 'font/woff2'};
+const ROOT = path.resolve(__dirname, '..'), TYPE = {html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', woff2: 'font/woff2', mp3: 'audio/mpeg'};
 const MAX_ROOMS = +process.env.MAX_ROOMS || 40, RATE = +process.env.RATE || 1, rooms = new Map(); if (RATE < 1) CD.THINK.ms *= RATE;
 /* 只发游戏自己的文件，仓库里的其他东西不发 */
-const OPEN = /^\/(index\.html|style\.css|sw\.js|(js|art|font)\/[\w-]+\.(js|webp|woff2))$/;
+const OPEN = /^\/(index\.html|style\.css|sw\.js|(js|art|font|voice)\/[\w-]+\.(js|webp|woff2|mp3))$/;
 const web = http.createServer((q, s) => {
   let u; try { u = decodeURIComponent(q.url.split('?')[0]); } catch { u = ''; } if (u === '/') u = '/index.html'; if (u === '/health') { s.end(JSON.stringify({rooms: rooms.size, people: wss.clients.size})); return; }
   if (!/^(GET|HEAD)$/.test(q.method) || !OPEN.test(u)) { s.writeHead(404); s.end('Not found'); return; }
