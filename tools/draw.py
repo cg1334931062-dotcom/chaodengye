@@ -40,6 +40,52 @@ JOBS['w-map']=('1536x1152',ST+'. Illustrated fantasy sea map seen from high abov
 JOBS['w-cut']=('1536x960',ST+'. Split-level cutaway view of the sea at night, the lower half of the picture is seen through clear teal water like an aquarium. '
  'Center: a harbor town standing completely dry on a high steep rock island, with one tall old Chinese pagoda-like stone lighthouse in the exact middle whose top is a giant glowing golden paper lantern, dark curved tiled roofs and warm windows around its foot. A wide dome of golden light surrounds the whole island, and the sea bends away from this light: on the left and on the right two big sweeping currents of tide with white foam curl outward and down, away from the golden dome. '
  'Far left and far right: the pushed-away water has piled up higher and has drowned two low villages; their old Chinese wooden houses with curved tiled roofs stand deep under the water on the sea floor, dark blue-green and dim, only one or two roof ridges break the surface. Strong contrast between the warm golden dry center and the cold deep drowned sides. Symmetrical composition, simple and readable at small size. All architecture is old Chinese with curved tiled roofs, never European. No people, no animals, no text, no letters, no labels, no arrows, no logo, no watermark, no border, no frame.')
+# 人物展览（js/show.js）的场景图：v-角色id 是唱到这个人那句的画面，s-名字 是导歌、间奏、桥段。只画景和物，不画人。开头的字母是主体放在画面哪边（L 左 R 右 C 中），给立绘和文字留位置
+V={
+'axu':'L|one big red diamond paper kite with long ribbons soaring above narrow alley rooftops, its thin string leading down to a wooden reel on a windowsill, forty small kites far away in the wind',
+'ali':"R|a glassblower's bench beside a blazing furnace, one delicate paper-thin glowing glass lantern shade resting on an iron stand, frost flowers on the window behind, sparks",
+'guting':'L|an old brass pocket watch hanging open on its chain in front of a round window, dozens of antique wall clocks around it, through the window an empty sea and a distant sail',
+'luoqi':'R|a gambling table seen up close, a tall heap of colorful round chips and dice, one ornate golden hairpin stuck upright into the wood among them, warm red lanterns, swirling smoke',
+'jiugao':'L|a colossal ancient bronze bell hanging in an open wooden bell tower, a heavy log striker beside it, thick morning mist over the harbor being pushed apart in rings, first pale light on the horizon',
+'wenbo':'R|a big clay pot of white rice porridge steaming on a small alley food stall, a stack of simple bowls, a glowing fire below, warm orange light filling the whole narrow street',
+'shigong':'L|a cracked stone sea dike with water bursting through the gaps, a gigantic iron ship anchor braced against the crack holding it, towering dark waves behind',
+'leidatong':'R|enormous golden and red fireworks exploding above a tall lantern lighthouse and the harbor roofs, reflections on the water',
+'baidu':'L|a small empty wooden ferry boat with one very long oar crossing a wide misty river, faint lights on both far shores, moonlight on ripples',
+'shenxian':'R|a faceless jointed wooden marionette hanging from glowing thin threads in front of a paper screen, its shadow on the screen forming a pair with a second shadow, candlelight',
+'songxiao':"L|a dark bamboo flute with a red tassel lying on the stones of a breakwater in dense fog, visible pale ribbons of sound curling out over the sea, a ship's warm light appearing through the fog",
+'jitong':'R|a large open orange oil-paper umbrella standing against heavy slanting rain and splashing waves, its bamboo ribs clearly visible, one rib hiding a small arrowhead that glints',
+'yanguan':'L|a huge round bronze shield wedged between two massive half-closed vermilion harbor gates, sea water pouring around it, warm light coming through the gap',
+'lugeng':'R|a round copper gong and wooden mallet hanging from a post in an old street at night, a long row of street lanterns lighting up one after another into the distance',
+'panshen':'R|deep under dark blue water, a sunken street of old tiled houses, one locked wooden door with an old brass lock, a brass key on a cord drifting in front of it, bubbles and faint light from above',
+'jichanggeng':'L|a dark ebony abacus with one bead missing lying on a desk piled with old closed ledgers, a small oil lamp with a very low flame, a high window with night sky',
+'tiange':'L|a single glowing straight white chalk line on dark stone ground running through round openings broken in six high grey walls one behind another, toward an open field with light',
+'fuzai':'L|an old patched bamboo book box overflowing with rolled paper and brushes standing on the stone steps in front of a tall closed vermilion city gate, one small lantern beside it, falling leaves',
+'jichi':'R|a workshop on a volcanic island, exactly 6 dark unlit broken iron lanterns stacked on a wooden shelf in two neat rows of three, and in front of them on the workbench a 7th lantern just beginning to glow bright gold, three tiny copper clockwork robots with round eyes looking at it, sparks, no other lanterns anywhere',
+'jiazhen':'R|an old theater backstage, an elegant indigo stage robe on a wooden stand, several plain white and painted half-masks hanging on threads around it, a mirror with candlelight, dark red curtains',
+'zhengzhi':'R|a breach in an earthen river dike at night, burlap sandbags piled in the rushing white water, lanterns on poles bending in the wind, golden rice fields below, storm clouds',
+'zhaisheng':'R|a homemade glider wing sewn from old sail cloth and bamboo flying high above endless white salt dunes under a huge starry sky, wind streaks, wave patterns on the dunes below',
+'ouhe':'R|a big red war drum tied to the deck of a wooden sailing ship climbing an enormous night wave, thick ropes pulled tight, water spray flying, a glowing shock ring around the drum',
+'manger':'L|a thick dark brown fur cloak with two small round bear ears on its hood draped over a simple wooden stand beside a snowy cabin doorway, a jar of honey and a small lantern at its foot, moonlit pine forest and a line of paw prints leading away through deep snow',
+'denghua':'R|a small old wooden fishing boat with a single sail coming home over a calm dark sea, a soft golden beam of light falling on it from above and drawing a shining path to a small harbor step',
+'yindi':'R|a tiny glass bottle filled with glowing golden lamp oil standing on a snowy windowsill, one bright drop falling into it, behind the window a poor cottage with a small stove, falling snow',
+'douhan':'R|a wooden sailing ship completely frozen inside clear blue ice near a snowy shore, one warm lantern still glowing in its cabin window, soft aurora in the sky',
+'sufu':'L|a narrow wooden plank path through a very foggy mossy mountain forest, a small orange lantern hanging from a bent branch, thin silver sound ripples spreading through the fog in circles'}
+S={
+'steps':'C|a grand steep old stone staircase of many steps rising out of the sea water straight up to a glowing lantern lighthouse, waves washing over the lowest steps, red lanterns along both sides',
+'climb':'C|eight small paper lanterns glowing on a long dark winding staircase of a tower seen from below, each on a different step, going upward toward a brilliant golden light',
+'names':'C|hundreds of paper lanterns hanging in rows in a huge dark tower hall, each with a small blank wooden tag below it, lighting up in a wave from the center outward',
+'river':'C|countless little lotus lanterns floating down a canal through an old harbor town toward the open sea, seen from low above the water, arched bridge, big moon',
+'band':'C|an open-air festival stage by the sea at night with a giant red drum in the middle, a pipa lute, a brass suona horn and a bamboo flute resting beside it, sparks and glowing ribbons swirling around them',
+'keep':'C|a peaceful harbor town full of warm lit windows and lanterns seen from the top of a high sea dike, the dark high tide standing right outside the wall',
+'home':'C|a small wooden boat leaving the harbor with one bright little flame inside a glass lantern on its bow, heading over a dark sea toward a faraway unlit shore',
+'moon':'C|an enormous full moon over a calm silver sea, a tall lantern lighthouse standing completely dark in front of it, flooded tiled rooftops in the foreground',
+'heart':'C|an old folded paper contract tied with red cord and closed with a wax seal lying in a half open iron box, blank paper, a single candle, dust in the light',
+'eight':'C|seen from directly above: one giant glowing golden lantern in the exact center of a round stone tower terrace, and exactly 8 small lanterns evenly spaced around it like the eight main points of a compass (north, northeast, east, southeast, south, southwest, west, northwest), each one a different shape and color, thin light lines joining each of the 8 to the center, dark sea far below',
+'tide':'C|the glowing top of a giant lantern lighthouse at night with a warm steady flame, far below a high tide rising around its rocks and the whole town',
+'door':'C|a tall open wooden double door at the foot of a lighthouse tower, warm golden light pouring out onto wet stone steps, one unlit paper lantern waiting on a hook beside the door'}
+SIDE={'L':' The main subject sits in the upper middle of the LEFT half of the picture; the right half is quieter scenery.','R':' The main subject sits in the upper middle of the RIGHT half of the picture; the left half is quieter scenery.','C':' The main subject is in the center.'}
+for p,m in (('v-',V),('s-',S)):
+    for k,v in m.items(): JOBS[p+k]=('1536x1024',ST+'. '+v[2].upper()+v[3:]+'. Wide cinematic illustration of a fictional old Chinese seaside fantasy world at night, no people, no faces, no hands, rich depth, dramatic light.'+SIDE[v[0]]+' The lowest fifth is calm and darker. All architecture is old Chinese with curved tiled roofs, never European. No text, no letters, no writing, no numbers, no logo, no watermark, no border.')
 def req(path,body=None):
     r=urllib.request.Request(B+path,data=json.dumps(body).encode() if body else None,headers={'Authorization':'Bearer '+K,'Content-Type':'application/json','User-Agent':'curl/8.5'})
     try: return json.load(urllib.request.urlopen(r,timeout=200))
