@@ -39,7 +39,7 @@ const now = {
 };
 const inTurn = {
   draft(d) { ended = false; U.drop(); clock(d.left); if (d.opts && !d.mine) { U.draft(d); return; }
-    U.modal(U.say(d.mine ? 'keeper' : d.role, d.mine ? `你选了${CD.HEROES[d.mine].n}` : `你是${CD.ROLES[d.role].n}`, `<p>${d.mine ? '等其他人选好就开局。' : '掌灯人正在选角色。选完亮出，就轮到你选。'}</p>`, ''), '', null); },
+    U.modal(U.say(d.mine ? 'keeper' : d.role, d.mine ? `你选了${CD.HEROES[d.mine].n}` : `你是${CD.ROLES[d.role].n}，${d.no} 号位`, `<p>${d.mine ? '等其他人选好就开局。' : '掌灯人正在选角色。选完亮出，就轮到你选。'}</p>`, ''), '', null); },
   play(d) { ended = false; clearInterval(tick); U.drop(); seat = d.seat; names = d.names; const G = CD.board(d.heroes); CD.patch(G, d.v); U.table(G, seat); U.log(d.logs); U.render(); if (G.round) return; const p = G.ps[seat]; $('banner').hidden = true; note2(`你是${CD.ROLES[p.role].n}，用${(p.veil || p).n}`); },
   async ev(d) { const G = U.G; if (!G) return; CD.patch(G, d.v); if (d.l) U.log(d.l); if (!d.e) { U.render(); return; } if (d.e.t === 'over') { ended = true; until = 0; } await U.onEv(CD.unpack(d.e, G)); },
   book(d) { if (U.G) U.G.logs = d.l; }, // 打完后补发的完整记录，带电脑的决策依据

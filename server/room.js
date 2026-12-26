@@ -59,7 +59,7 @@ class Room {
     if (D.heroes.every(Boolean)) { this.play().catch(e => { console.error(`[房间 ${this.code}]`, e); this.all({k: 'kick', why: '对局出错，房间关了'}); this.close(); }); return; }
     this.pickEnd = Date.now() + this.ms(CD.LIMIT.pick * 1000); for (const m of this.men) this.askPick(m); this.pickT = setTimeout(() => this.pickLate(left), this.ms(CD.LIMIT.pick * 1000 + GRACE));
   }
-  askPick(m) { const D = this.D, i = m.seat, lord = D.heroes[D.lord], dark = lord && i !== D.lord && CD.HEROES[lord].skills.some(s => s.tag === '隐匿技'); this.send(m, {k: 'draft', size: this.size, role: D.roles[i], opts: D.opts[i], mine: D.heroes[i], lord: dark ? 'veil' : lord, isLord: i === D.lord, left: Math.max(0, this.pickEnd - Date.now())}); }
+  askPick(m) { const D = this.D, i = m.seat, lord = D.heroes[D.lord], dark = lord && i !== D.lord && CD.HEROES[lord].skills.some(s => s.tag === '隐匿技'); this.send(m, {k: 'draft', size: this.size, role: D.roles[i], no: D.no(i), opts: D.opts[i], mine: D.heroes[i], lord: dark ? 'veil' : lord, isLord: i === D.lord, left: Math.max(0, this.pickEnd - Date.now())}); }
   pick(m, id) { const D = this.D; if (this.state !== 'draft' || D.heroes[m.seat] || !D.opts[m.seat]?.includes(id)) return; D.take(m.seat, id); this.picked(m.seat); }
   pickLate(l) { if (this.state !== 'draft') return; const D = this.D; for (const m of l) if (D.opts[m.seat] && !D.heroes[m.seat]) { D.auto([...D.roles.keys()].filter(i => i !== m.seat)); this.picked(m.seat); } }
   picked(i) { const D = this.D; if (i === D.lord || D.heroes.every((h, j) => h || !this.owner(j))) this.pickNext(); else { const m = this.owner(i); if (m) this.askPick(m); } }
