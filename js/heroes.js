@@ -415,9 +415,9 @@ add('wuqiao', '乌橇', '盐橇手', '射', '018', 3, '追得上再说。', [
 
 add('ronghui', '荣晖', '逃学少爷', '战', '019', 4, '看清楚了吗？那我再来一遍。', [
   {id: 'dust', n: '归尘', tag: '锁定技', d: '锁定技，当你受到伤害时，你防止此伤害，将一名有手牌的角色的一张手牌置于你的角色牌上，称为“星削”（若场上所有角色均没有手牌，则改为将牌堆顶的一张牌置于你的角色牌上）。你每造成1点伤害后，你可以获得一张“星削”。当一名角色死亡时，你获得所有“星削”。你的回合结束时或当你的角色牌翻面后，你将所有“星削”置入弃牌堆，然后失去等量的体力。',
-    async prevent(G, p) { const l = G.alive().filter(t => t.hand.length), s = p.v.stars = p.v.stars || []; let c;
+    async prevent(G, p, n, src, out = []) { const l = G.alive().filter(t => t.hand.length && !out.includes(t)), s = p.v.stars = p.v.stars || []; let c;
       if (!l.length) { if (!G.need(1)) return true; c = G.top(); s.push(c); await G.skill(p, '归尘', `防止伤害，牌堆顶的${G.cn(c)}成为“星削”`); return true; }
-      const t = await G.chooseTarget(p, '「归尘」：防止这次伤害，把谁的一张手牌作为“星削”？', l, l => G.foes(p, l)[0] || l.slice().sort((a, b) => G.att(p, b) - G.att(p, a))[0]); await G.skill(p, '归尘', '防止伤害', [t]); if (await G.spared(t, p, '归尘')) return true;
+      const t = await G.chooseTarget(p, '「归尘」：防止这次伤害，把谁的一张手牌作为“星削”？', l, l => G.foes(p, l)[0] || l.slice().sort((a, b) => G.att(p, b) - G.att(p, a))[0]); await G.skill(p, '归尘', '防止伤害', [t]); if (await G.spared(t, p, '归尘')) return this.prevent(G, p, n, src, [...out, t]); /* 对方取消了，另选一人；没人可选就用牌堆顶，“星削”一张不少 */
       c = t === p ? (await G.chooseCards(p, {title: '「归尘」：把哪张手牌作为“星削”？', list: p.hand, min: 1}))[0] : t.hand[G.R() * t.hand.length | 0]; if (!c) return true; if (t !== p) G.harm(p, t, .3);
       await G.take(t, c, true); s.push(c); G.log(`${G.nm(t)}的${G.cn(c)}成为“星削”（共 ${s.length} 张）`); await G.ev('move', {from: t, to: p, n: 1}); if (c.k === 'poison') await G.bane(t, [c]); return true; },
     async onDeal(G, p, t, n) { for (let i = 0; i < n && p.v.stars?.length; i++) { const [c] = await G.chooseCards(p, {title: '「归尘」：获得一张“星削”？', list: p.v.stars, min: 1, max: 1, opt: true, ai: () => [G.cheap(p, p.v.stars).pop()]}); if (!c) return; p.v.stars.splice(p.v.stars.indexOf(c), 1); G.give(p, c); await G.skill(p, '归尘', '获得' + G.cn(c)); } },
