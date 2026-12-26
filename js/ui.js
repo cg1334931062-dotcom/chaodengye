@@ -589,7 +589,7 @@ const tip = document.createElement('div'); tip.id = 'tip'; tip.hidden = true; do
 let tipEl = null, tipW = null, tipT = 0, tipM = 0, swallow = false, pinT = 0, pinned = false; // tipW：等着弹出的元素；tipM：鼠标上次移动的时刻；pinned：鼠标停满 PIN 毫秒，气泡固定住，点别处才收
 const PIN = 2000;
 const tipFind = t => t.closest ? t.closest('[data-ph],[data-k],[data-h],[data-ro],[data-s],.role[data-r],.seat[data-p],#game .av[data-i]') : null;
-function tipHTML(e) { const d = e.dataset; if (d.ph) return phTip(d.ph); if (d.h) return heroTip(HEROES[d.h] || CD.VEIL); if (d.ro) return `<div class="tk c">${mark(d.ro)}<div><div class="t1"><b>${ROLES[d.ro].n}</b><em>${e.closest('#home') ? `${opt.n === 8 ? '八' : '五'}人局里有 ${CD.SETUPS[opt.n].filter(r => r === d.ro).length} 名` : '你'}</em></div><p>${ROLES[d.ro].goal}。</p></div></div>${goal(d.ro)}`; if (d.j && G) { const p = G.ps[d.j]; return cardTip(d.k) + `<p class="t3"><span>${fc(p)}在${p === me ? '你' : p.n}的判定区</span></p>`; } if (d.k) return cardTip(d.k); if (d.r) return G ? roleTip(G.ps[d.r]) : ''; if (d.s) return SK[d.s] ? skillTip(SK[d.s]) : ''; return G ? seatTip(G.ps[d.p ?? d.i]) : ''; }
+function tipHTML(e) { const d = e.dataset; if (d.ph) return phTip(d.ph); if (d.h) return heroTip(HEROES[d.h] || CD.VEIL); if (d.ro) return `<div class="tk c">${mark(d.ro)}<div><div class="t1"><b>${ROLES[d.ro].n}</b><em>${e.closest('#home') ? `${opt.n === 8 ? '八' : '五'}人局里有 ${CD.SETUPS[opt.n].filter(r => r === d.ro).length} 名` : '你'}</em></div><p>${ROLES[d.ro].goal}。</p></div></div>${goal(d.ro)}`; if (d.j && G) { const p = G.ps[d.j]; return cardTip(d.k) + `<p class="t3"><span>${fc(p)}在${p === me ? '你' : p.n}的判定区，这张是 ${d.f}</span></p>`; } if (d.k) return cardTip(d.k); if (d.r) return G ? roleTip(G.ps[d.r]) : ''; if (d.s) return SK[d.s] ? skillTip(SK[d.s]) : ''; return G ? seatTip(G.ps[d.p ?? d.i]) : ''; }
 function tipShow(e) {
   const h = tipHTML(e); if (!h) return; tipEl = e; put(tip, h); tip.hidden = false; const r = box(e), w = tip.offsetWidth, H = tip.offsetHeight, W = innerWidth, V = innerHeight, m = 8; let x = r.left + r.width / 2 - w / 2, y = (e.closest('#mine') ? box($('mine')).top : r.top) - H - 10; // 自己这边的气泡浮在操作区上方，不挡提示和按钮
  
@@ -616,7 +616,7 @@ function pips(el, p) {
   const n = p.max + Math.min(3, p.shield), hp = Math.max(0, p.hp); while (el.children.length < n) el.append(document.createElement('i')); while (el.children.length > n) el.lastChild.remove();
   [...el.children].forEach((x, i) => { x.className = i >= p.max ? 'sh' : i < hp ? '' : 'off'; }); el.className = 'pips' + (n > 6 ? ' many' : '') + (hp === 1 && p.alive ? ' low' : ''); el.dataset.x = p.shield > 3 ? '×' + p.shield : '';
 }
-/* 判定区：每张锦囊是一张挂在牌边的小牌，立绘上再罩一层对应的天色。正在判定的那张从判定区拿走了，也先留着，判完才走 */
+/* 判定区：每张锦囊是一枚挂在牌边的圆图标，立绘上再罩一层对应的天色。正在判定的那张从判定区拿走了，也先留着，判完才走 */
 let judging = null, heldBy = new Map(); // heldBy：每张判定牌上次挂在谁那里，换人时从那边飞过来
 const VERDICT = {fog: ['跳过出牌', '雾散了', h => h ? '不是 ♥，跳过出牌阶段' : '是 ♥，没有影响'], famine: ['跳过摸牌', '没断炊', h => h ? '不是 ♣，跳过摸牌阶段' : '是 ♣，没有影响'], storm: ['落雷', '没落雷', h => h ? '落雷，受到 3 点伤害' : '没落雷，移到下一名角色']};
 function judges(el, p) {
@@ -625,7 +625,7 @@ function judges(el, p) {
   for (const [k, x] of old) if (!l.some(j => k === id(j.c) + j.k)) x.remove();
   for (const {c, k} of l) {
     let x = old.get(id(c) + k); if (!x) {
-      x = document.createElement('span'); x.className = 'jc'; Object.assign(x.dataset, {c: id(c) + k, k, j: p.i}); x.innerHTML = `<em class="s${c.s}">${CD.rank(c.h)}${SUITS[c.s]}</em>${ART.icon(k)}`; z.append(x);
+      x = document.createElement('span'); x.className = 'jc'; Object.assign(x.dataset, {c: id(c) + k, k, j: p.i, f: SUITS[c.s] + CD.rank(c.h)}); x.innerHTML = ART.icon(k); z.append(x);
       const was = heldBy.get(id(c)), a = now && now.c === c && $('played').querySelector('.rw>.card') || (was !== undefined && was !== p.i && seats[was]); if (a && !calm) { const r = box(a), b = box(x); x.animate([{transform: `translate(${r.left + r.width / 2 - b.left - b.width / 2}px,${r.top + r.height / 2 - b.top - b.height / 2}px) scale(2.2)`}, {transform: 'none'}], {duration: 460 * pace(), easing: 'cubic-bezier(.3,.7,.3,1)'}); }
     }
     heldBy.set(id(c), p.i); x.classList.toggle('now', !!cur && c === cur.c);
