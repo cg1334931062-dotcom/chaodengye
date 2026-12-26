@@ -258,13 +258,13 @@ class Game {
     if (t.veil && n > t.shield) { this.log(`${this.nm(t)}防止了这次伤害`); await this.debut(t); return 0; }
     const ab = Math.min(t.shield, n); t.shield -= ab; t.hp -= n - ab; if (src && src !== t) { src.dealt += n; src.t.dealt = (src.t.dealt || 0) + n; }
     this.log(`${this.nm(t)}受到${src && src !== t ? this.nm(src) + '的 ' : ' '}${n} 点${o.nat ? {F: '火焰', T: '雷电'}[o.nat] : ''}伤害${ab ? `，护盾抵 ${ab} 点` : ''}${t.veil ? '' : `（${Math.max(0, t.hp)}/${t.max}）`}`, 'dmg', {to: t.i, by: src ? src.i : -1, n, ab, hp: t.veil ? 99 : Math.max(0, t.hp)});
-    await this.ev('dmg', {p: t, n, src, ab, nat: o.nat});
+    await this.ev('dmg', {p: t, n, src, ab, nat: o.nat, via: o.via});
     const link = o.nat && t.link; if (link) t.link = false;
     if (t.hp <= 0) await this.dying(t, src);
     if (this.over) return n;
     if (src?.alive && src !== t) await this.each(src, 'onDeal', t, n);
     if (t.alive) { await this.each(t, 'onDamaged', n, src); await this.all('seeDamage', t, src, n); }
-    if (link && !o.chain) for (const q of this.order(this.cur || t)) if (q !== t && q.alive && q.link && !this.over) { this.log(`伤害沿【连缆】传到${this.nm(q)}`); await this.damage(q, n, src, {nat: o.nat, chain: true}); }
+    if (link && !o.chain) for (const q of this.order(this.cur || t)) if (q !== t && q.alive && q.link && !this.over) { this.log(`伤害沿【连缆】传到${this.nm(q)}`); await this.damage(q, n, src, {nat: o.nat, chain: true, via: t}); }
     return n;
   }
   async loseHp(t, n, src) { if (!t.alive || this.over) return; if (t.veil) { this.log(`${this.nm(t)}没有失去体力`); await this.debut(t); return; } t.hp -= n; if (src && src !== t) this.harm(src, t, .6); this.log(`${this.nm(t)}失去 ${n} 点体力（${Math.max(0, t.hp)}/${t.max}）`, 'dmg', {to: t.i, by: src ? src.i : -1, n, hp: Math.max(0, t.hp), lose: 1}); await this.ev('dmg', {p: t, n, src, lose: true}); if (t.hp <= 0) await this.dying(t, src); }
