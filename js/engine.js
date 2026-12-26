@@ -402,7 +402,7 @@ class Game {
     let nat = o.cards?.length === 1 ? o.cards[0].nat : null; if (!nat && w() === 'fan' && await this.yes(src, '【赤羽扇】：将这张【突袭】变成火【突袭】？', () => ts.every(t => t.eq.a?.k !== 'robe' || true))) nat = 'F';
     const col = o.cards?.length ? (o.cards.every(red) ? 'red' : o.cards.every(c => !red(c)) ? 'black' : null) : null;
     for (const t of ts) {
-      if (this.over || !src.alive) break; if (!t.alive) continue; this.harm(src, t, 1);
+      if (this.over || !src.alive) break; if (!t.alive) continue; this.harm(o.tag || src, t, 1); /* tag：「盾甲」的发动者，目标由其指定 */
       const plus = {dmg: 0}; await this.each(src, 'onAim', t, ts, plus); const pow = dmg + plus.dmg; if (t.alive) await this.each(t, 'aimed', src); if (!t.alive || !src.alive) continue;
       if (w() === 'twin' && (src.sex !== t.sex || this.any(src, 'allSex') || this.any(t, 'allSex'))) await this.twinAsk(src, t);
       const mute = src.t.charm === t; if (mute) src.t.charm = null;
