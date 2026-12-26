@@ -225,30 +225,47 @@ async function sounds() {
   for (const b of el.querySelectorAll('[data-w]')) b.onclick = () => hear(b.dataset.w); hear(me && HEROES[me.h.id] ? me.h.id : HERO_IDS[0]);
   for (const b of el.querySelectorAll('[data-k]')) b.onclick = () => { if (!opt.sound) turn(true); SND.audition(b.dataset.k); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); };
 }
-/* 对局记录：上面一张走势图（一行一个人，一列一个回合），下面按轮、回合、步骤排成时间线。
+/* 对局记录：第一页是走势图（谁打谁、体力怎么变），点一列看那个回合；其余几页按轮、回合、步骤排成时间线。
    电脑的决策依据（js/why.js 写的 why 条目）默认不显示，点“电脑思路”才出来 */
 const LOGF = {all: () => true, who: (l, p) => l.s.includes(p.n), hot: l => /dmg|heal|die/.test(l.cls || '')};
 let whyG = null; // 哪一局打开了“电脑思路”；换一局就自动收起
-/* 整理成 [{n 轮, turns: [{p, no, steps: [[条目…]…]}]}]，第 0 轮是开局 */
+/* 整理成 [{n 轮, turns: [{id, p, no, steps0 回合开始时各人体力, steps: [[条目…]…]}]}]，第 0 轮是开局 */
 function story() {
-  const R = []; let r = null, t = null, st = null; const turn = (p, no) => { t = {p, no, steps: []}; r.turns.push(t); st = null; }, open = n => { r = {n, turns: []}; R.push(r); turn(null, -1); }; open(G.logs[0]?.round || 0);
-  for (const l of G.logs) { if (l.cls === 'round') open(l.round); else if (l.cls === 'end') { r.end = l.s; } else if (l.cls === 'turn') turn(G.ps[l.d.p], l.turn); else { if (!st || st.id !== l.step) { st = []; st.id = l.step; t.steps.push(st); } st.push(l); } }
+  const R = []; let r = null, t = null, st = null, id = 0; const turn = (p, no, steps0) => { t = {id: id++, p, no, steps0, steps: []}; r.turns.push(t); st = null; }, open = n => { r = {n, turns: []}; R.push(r); turn(null, -1); }; open(G.logs[0]?.round || 0);
+  for (const l of G.logs) { if (l.cls === 'round') open(l.round); else if (l.cls === 'end') { r.end = l.s; } else if (l.cls === 'turn') turn(G.ps[l.d.p], l.turn, l.d.hp); else { if (!st || st.id !== l.step) { st = []; st.id = l.step; t.steps.push(st); } st.push(l); } }
   return R;
 }
-/* 走势图。红点是受伤（线从谁那里来就是谁打的），绿十字是回复，叉是出局，底色高低是体力 */
-function lanes(R) {
-  const n = G.ps.length, narrow = innerWidth <= 820, H = narrow ? 15 : 20, T = 16, cols = [], cy = i => T + i * H + H / 2; let hp = G.ps.map(p => p.max);
-  for (const r of R.slice(-60)) for (const t of r.turns) if (t.p) { const m = G.logs.find(l => l.cls === 'turn' && l.turn === t.no); if (m) hp = m.d.hp.slice(); const c = {r: r.n, t, hit: new Map(), cure: new Map(), out: [], line: new Set()}; for (const s of t.steps) for (const l of s) { const d = l.d; if (!d || d.to === undefined) continue;
-    if (l.cls === 'dmg') { c.hit.set(d.to, (c.hit.get(d.to) || 0) + d.n); hp[d.to] = d.hp; if (d.by >= 0 && d.by !== d.to) c.line.add(d.by + '|' + d.to); } else if (l.cls === 'heal') { c.cure.set(d.to, (c.cure.get(d.to) || 0) + d.n); hp[d.to] = d.hp; } else if (l.cls === 'die') { c.out.push(d.to); hp[d.to] = 0; } }
-    c.hp = hp.slice(); cols.push(c); }
-  if (!cols.length) return ''; const W = Math.max(narrow ? 13 : 16, Math.min(26, (Math.min(820, innerWidth) - (narrow ? 115 : 140)) / cols.length | 0)), w = cols.length * W, h = T + n * H + 2, nm = i => G.ps[i] === me ? '你' : G.ps[i].n; let g = '', last = 0;
-  G.ps.forEach((p, i) => { if (p === me) g += `<rect class="mine" x="0" y="${T + i * H}" width="${w}" height="${H}"/>`; });
-  cols.forEach((c, x) => { const X = x * W, m = X + W / 2; if (c.r !== last) { g += `<path class="rl" d="M${X + .5} 2V${h}"/><text x="${X + 4}" y="12">${c.r}</text>`; last = c.r; }
-    c.hp.forEach((v, i) => { if (v > 0) { const k = Math.min(1, v / G.ps[i].max) * (H - 4); g += `<rect class="hp" x="${X}" y="${T + (i + 1) * H - 1 - k}" width="${W}" height="${k}"/>`; } }); g += `<rect class="now" x="${X + 1}" y="${T + c.t.p.i * H + 1}" width="${W - 2}" height="${H - 2}" rx="3"/>`;
-    for (const l of c.line) { const [a, b] = l.split('|'); g += `<path class="ln" d="M${m} ${cy(+a)}V${cy(+b)}"/>`; } });
-  cols.forEach((c, x) => { const m = x * W + W / 2; for (const [i, k] of c.cure) { const a = c.hit.has(i) ? m + W / 4 : m; g += `<path class="cu" d="M${a - 3.5} ${cy(i)}h7M${a} ${cy(i) - 3.5}v7"/>`; } for (const [i, k] of c.hit) if (!c.out.includes(i)) g += `<circle class="hi" cx="${c.cure.has(i) ? m - W / 4 : m}" cy="${cy(i)}" r="${Math.min(H / 2 - 2, 2.4 + k)}"/>`; for (const i of c.out) g += `<path class="ko" d="M${m - 4} ${cy(i) - 4}l8 8m0 -8l-8 8"/>`;
-    const say = [...[...c.hit].map(([i, k]) => `${nm(i)}受伤 ${k}`), ...[...c.cure].map(([i, k]) => `${nm(i)}回复 ${k}`), ...c.out.map(i => `${nm(i)}出局`)].join('，'); g += `<rect class="at" x="${x * W}" y="0" width="${W}" height="${h}" data-no="${c.t.no}" data-r="${c.r}" data-say="第 ${c.r} 轮，${nm(c.t.p.i)}的回合${say ? '：' + say : '，没有人受伤'}"/>`; });
-  return `<div class="ln0"><div class="lnm" style="padding-top:${T}px">${G.ps.map(p => `<span style="height:${H}px" class="${p === me ? 'me' : ''}${p.alive ? '' : ' gone'}">${fc(p)}${p === me ? '你' : p.n}</span>`).join('')}</div><div class="lsc"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="每个回合谁受伤、谁回复、谁出局">${g}</svg></div></div><p class="lgd"><span><i class="a"></i>行动</span><span><i class="h"></i>体力</span><span><i class="d"></i>受伤</span><span><i class="c">+</i>回复</span><span><i class="x">×</i>出局</span></p>`;
+/* 走势图。一行一个人，一列一个回合，列顶的头像是谁的回合。行里的色块是体力，一格一点，越少越红；
+   红箭头从出手的人指向受伤的人，牌子上写掉几点。一列里先后发生的事从左到右排开，foc 是只看某个人 */
+function chart(R, foc) {
+  const n = G.ps.length, slim = innerWidth <= 820, H = n > 5 ? slim ? 31 : 34 : 40, T = 40, S = slim ? 29 : 32, W0 = 26, F = 20, cy = i => T + i * H + H / 2, nm = i => G.ps[i] === me ? '你' : G.ps[i].n, HID = 99;
+  let hp = G.ps.map(p => p.veil ? HID : p.max), x = 0, last = -1; const cols = [], run = G.ps.map(() => []), put = i => { const l = run[i], z = l[l.length - 1]; if (!z || z[1] !== hp[i]) l.push([x, hp[i]]); };
+  for (const r of R.slice(-60)) for (const t of r.turns) {
+    const m = t.p && t.steps0; if (m) { hp = m.slice(); hp.forEach((_, i) => put(i)); } const sl = []; let s = null;
+    const slot = (i, src, kind) => { const o = s && s.on.get(i); if (!s || s.kind !== kind || o && o.out || kind === 'hit' && (s.src !== src || s.on.has(src))) sl.push(s = {on: new Map(), kind, src}); if (!s.on.has(i)) s.on.set(i, {kind, n: 0, ab: 0}); return s.on.get(i); };
+    for (const l of t.steps.flat()) { const d = l.d; if (!d) continue; if (l.cls === 'sk' && d.sk === '登场') { hp[d.p] = G.ps[d.p].max; sl.push(s = {on: new Map([[d.p, {kind: 'show', hp: hp[d.p]}]]), src: undefined}); } if (d.to === undefined) continue;
+      if (l.cls === 'dmg') { const o = slot(d.to, d.by >= 0 && d.by !== d.to ? d.by : -1, 'hit'); o.n += d.n - (d.ab || 0); o.ab += d.ab || 0; o.hp = d.hp; } else if (l.cls === 'heal') { const o = slot(d.to, -1, 'cure'); o.n += d.n; o.hp = d.hp; } else if (l.cls === 'die') { const o = s && s.on.get(d.to) || slot(d.to, -1, 'hit'); o.out = 1; o.hp = 0; } }
+    if (!t.p && !sl.length) continue; const c = {r: r.n, t, x, w: Math.max(W0, sl.length * S + 4), sl}; if (!run[0].length) hp.forEach((_, i) => put(i)); const from = x;
+    sl.forEach((s, j) => { s.x = x = from + c.w / 2 + (j - (sl.length - 1) / 2) * S; for (const [i, o] of s.on) { hp[i] = o.hp; put(i); } }); x = from + c.w; cols.push(c);
+  }
+  if (!cols.length) return ''; const w = x, h = T + n * H + 2, far = (...a) => foc !== null && !a.includes(foc) ? ' far' : ''; let g = '', top = '', html = '';
+  const face = (p, X, Y, k = '') => `<span class="fc${k}" style="--f:${FAC[hd(p).fac]};left:${X - F / 2}px;top:${Y - F / 2}px">${ART.face(hd(p).id)}</span>`;
+  cols.forEach((c, j) => { if (j % 2) g += `<rect class="odd" x="${c.x}" y="${T}" width="${c.w}" height="${h - T}"/>`; });
+  run.forEach((l, i) => { const Y = T + i * H + 4, B = H - 8, u = B / G.ps[i].max; let bar = '', cut = ''; l.forEach(([a, v], j) => { const b = l[j + 1] ? l[j + 1][0] : w; if (v <= 0 || b <= a) return; const q = Math.min(1, v / G.ps[i].max), k = v >= HID ? 'hid' : v <= 1 || q <= .3 ? 'lo' : q <= .6 ? 'mid' : 'hi'; bar += `<rect class="trk" x="${a}" y="${Y}" width="${b - a}" height="${B}"/><rect class="b-${k}" x="${a}" y="${Y + B - (k === 'hid' ? B : q * B)}" width="${b - a}" height="${k === 'hid' ? B : q * B}"/>`; if (k !== 'hid') for (let z = 1; z < G.ps[i].max; z++) cut += `M${a} ${Y + B - z * u}H${b}`; });
+    g += `<g class="${far(i)}">${bar}<path class="cut" d="${cut}"/>${G.ps[i] === me ? `<path class="meb" d="M0 ${Y - 3}H${w}M0 ${Y + B + 3}H${w}"/>` : ''}</g>`; });
+  for (const c of cols) { if (c.r !== last) { g += `<path class="rl" d="M${c.x + .5} 0V${h}"/><text class="rn" x="${c.x + 4}" y="12">${slim ? c.r : `第 ${c.r} 轮`}</text>`; last = c.r; }
+    if (c.t.p) html += face(c.t.p, c.x + c.w / 2, T - 13);
+    for (const s of c.sl) { if (s.src >= 0) html += face(G.ps[s.src], s.x, cy(s.src), ' by' + far(s.src, ...s.on.keys()));
+      for (const [i, o] of s.on) { const Y = cy(i), k = o.kind === 'show' ? 'shw' : o.out ? 'out' : o.kind === 'cure' ? 'cur' : o.n ? 'hit' : 'abs', word = k === 'shw' ? '登场' : k === 'out' ? '出局' : k === 'cur' ? '+' + o.n : k === 'abs' ? '挡' + o.ab : '−' + o.n, W = k === 'out' || k === 'shw' ? S + 1 : S - 4, f = far(i, s.src);
+        if (s.src >= 0 && o.kind === 'hit') { const v = i > s.src ? 1 : -1, a = cy(s.src) + v * F / 2, b = Y - v * 9; g += `<g class="arr ${k === 'abs' ? 'weak' : ''}${f}"><path d="M${s.x} ${a}V${b - v * 6}" stroke-width="${2 + Math.min(4, o.n) * .7}"/><path class="tip" d="M${s.x} ${b}l-6 ${-v * 8}h12z"/></g>`; }
+        top += `<g class="pl-${k}${f}"><rect x="${s.x - W / 2}" y="${Y - 9}" width="${W}" height="18" rx="9"/><text x="${s.x}" y="${Y + 4.5}">${word}</text></g>`; } } }
+  const ats = cols.map(c => `<rect class="at" x="${c.x}" y="0" width="${c.w}" height="${h}" data-id="${c.t.id}"/>`).join('');
+  return `<div class="ln0"><div class="lnm" style="padding-top:${T}px">${G.ps.map((p, i) => `<button data-i="${i}" style="height:${H}px" aria-pressed="${foc === i}" class="${p === me ? 'me' : ''}${p.alive ? '' : ' gone'}">${fc(p)}<span>${p === me ? '你' : hd(p).n}<em>${p.alive ? p.veil ? '体力 ?' : `${Math.max(0, p.hp)}/${p.max}${p.shield ? ` 盾${p.shield}` : ''}` : '出局'}</em></span></button>`).join('')}</div><div class="lsc"><div style="width:${w}px"><svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="每个回合谁打了谁、各人体力怎么变">${g}${top}${ats}</svg>${html}</div></div></div>${foc === null ? `<p class="lgd"><span><i class="b b1"></i><i class="b b2"></i><i class="b b3"></i>体力，越少越红</span><span><svg width="26" height="12" viewBox="0 0 26 12"><path d="M0 4.5h16V0l10 6-10 6V7.5H0z"/></svg>谁打谁</span><span><i class="p p1">−2</i>掉体力</span><span><i class="p p2">+1</i>回复</span><span><i class="p p3">挡1</i>护盾抵掉</span></p>` : `<p class="lgd one">${tally(R, foc)}</p>`}`;
+}
+/* 只看一个人时的合计：打了谁几点，被谁打了几点 */
+function tally(R, i) {
+  const a = new Map(), b = new Map(), add = (m, k, n) => m.set(k, (m.get(k) || 0) + n); for (const r of R) for (const t of r.turns) for (const l of t.steps.flat()) if (l.cls === 'dmg' && l.d && l.d.to !== undefined && l.d.by >= 0 && l.d.by !== l.d.to) { if (l.d.by === i) add(a, l.d.to, l.d.n); if (l.d.to === i) add(b, l.d.by, l.d.n); }
+  const nm = k => G.ps[k] === me ? '你' : hd(G.ps[k]).n, say = m => [...m].sort((x, y) => y[1] - x[1]).map(([k, n]) => `${nm(k)} <b>${n}</b>`).join('、') || '没有'; return `<span><b>${nm(i)}</b>打了：${say(a)}</span><span>被打：${say(b)}</span><button id="lall">看全部人</button>`;
 }
 /* 一条决策依据 */
 function whyHTML(l, cur) {
@@ -269,25 +286,25 @@ function stepHTML(st, cur, why) {
   return `<li class="${low ? 'q' : ''} l-${a.cls || ''}"><u>${use ? ART.icon(d.k) : a.cls === 'sk' ? ic('skill') : a.cls === 'die' ? ic('out') : a.cls === 'dmg' || a.cls === 'heal' ? ic('hp') : ic(cur && ph ? ph[3] : 'mark')}</u><div><p class="hdl">${rich(use ? cut(a.s).replace(/^使用/, '') : cut(a.s), true)}</p>${out}</div></li>`;
 }
 function logs(back) {
-  back = typeof back === 'function' ? back : null; let who = me, cur = 'all'; const nm = () => who === me ? '我' : who.n, R = story(), any = G.logs.some(l => l.cls === 'why');
-  modal(head('对局记录', `<div class="lt0">${tabs('lt', [['all', '全部'], ['who', '和<u class="pk" title="点这里换角色"><span></span><i>▾</i></u>有关'], ['hot', '伤害与回复']], 'all')}<button id="lq" aria-pressed="false">${ic('eye')}电脑思路</button></div><div id="lw" class="lw" hidden>${G.ps.map((p, i) => `<button data-i="${i}">${fc(p)}${p === me ? '我' : p.n}</button>`).join('')}</div><div id="ln">${lanes(R)}</div>`) + '<div id="lp" class="lp"></div>', 'doc logs');
+  back = typeof back === 'function' ? back : null; let who = me, cur = 'map', foc = null, pick = null; const nm = () => who === me ? '我' : who.n, R = story(), any = G.logs.some(l => l.cls === 'why');
+  modal(head('对局记录', `<div class="lt0">${tabs('lt', [['map', '走势'], ['all', '全部'], ['who', '和<u class="pk" title="点这里换角色"><span></span><i>▾</i></u>有关'], ['hot', '伤害与回复']], 'map')}</div><div id="lw" class="lw" hidden>${G.ps.map((p, i) => `<button data-i="${i}">${fc(p)}${p === me ? '我' : p.n}</button>`).join('')}</div>`).replace('<button data-x', `<button id="lq" aria-pressed="false">${ic('eye')}电脑思路</button><button data-x`) + '<div id="lp" class="lp"></div>', 'doc logs');
   if (back) { modalClose = back; for (const x of $('sheet').querySelectorAll('[data-x]')) x.onclick = back; }
-  const box0 = $('sheet').parentNode, on = () => whyG === G, hit = st => { const l = st.filter(x => x.cls !== 'why'); return cur === 'all' ? l.length || on() : l.some(x => LOGF[cur](x, who)); };
+  const box0 = $('sheet').parentNode, on = () => whyG === G, hit = st => { const l = st.filter(x => x.cls !== 'why'); return cur === 'all' || cur === 'map' ? l.length || on() : l.some(x => LOGF[cur](x, who)); };
   const digest = r => { const l = r.turns.flatMap(t => t.steps.flat()), n = l.reduce((a, x) => a + (x.cls === 'dmg' && x.d ? x.d.n : 0), 0), o = l.filter(x => x.cls === 'die' && x.d).map(x => G.ps[x.d.to] === me ? '你' : G.ps[x.d.to].n); return [n ? `受伤共 ${n} 点` : '', o.length ? o.join('、') + '出局' : ''].filter(Boolean).join('，'); };
-  const body = r => r.turns.map(t => { const s = t.steps.filter(hit).map(x => stepHTML(x, t.p, on())).join(''); if (!s && !(t.p && cur === 'all')) return '';
-    return `<section class="${t.p === me ? 'mine' : ''}" data-no="${t.no}">${t.p ? `<h4>${fc(t.p)}${t.p === me ? '你' : t.p.n}的回合${s || t.no === G.turnNo && !G.over ? '' : '<em>什么也没发生</em>'}</h4>` : ''}<ul>${s}</ul></section>`; }).join('') + (r.end ? `<p class="fin">${r.end}</p>` : '');
+  const body = (r, only) => r.turns.map(t => { if (only && t !== only) return ''; const s = t.steps.filter(hit).map(x => stepHTML(x, t.p, on())).join(''); if (!s && !only && !(t.p && cur === 'all')) return '';
+    return `<section class="${t.p === me ? 'mine' : ''}" data-no="${t.no}">${t.p ? `<h4>${fc(t.p)}${t.p === me ? '你' : t.p.n}的回合${s || t.no === G.turnNo && !G.over ? '' : '<em>什么也没发生</em>'}</h4>` : ''}<ul>${s}</ul></section>`; }).join('') + (r.end && (!only || only === r.turns[r.turns.length - 1]) ? `<p class="fin">${r.end}</p>` : '');
   const fill = d => { if (!d.dataset.ok) { d.dataset.ok = 1; d.lastChild.innerHTML = body(R[d.dataset.i]); } };
   /* 只排打开的那几轮，超长局也不卡 */
-  const go = keep => { const l = R.map((r, i) => [r, i]).filter(([r]) => r.end || r.turns.some(t => t.steps.some(hit) || (t.p && cur === 'all'))), from = l.length - (cur === 'all' ? 2 : 12), top = box0.scrollTop, was = new Set([...$('lp').querySelectorAll('details.rnd[open]')].map(d => +d.dataset.i));
+  const go = keep => { if (cur === 'map') { if (!keep) map(); else look(); return; } const l = R.map((r, i) => [r, i]).filter(([r]) => r.end || r.turns.some(t => t.steps.some(hit) || (t.p && cur === 'all'))), from = l.length - (cur === 'all' ? 2 : 12), top = box0.scrollTop, was = new Set([...$('lp').querySelectorAll('details.rnd[open]')].map(d => +d.dataset.i));
     $('lp').innerHTML = (on() && !G.over ? '<p class="spoil">下面会露出电脑的手牌和身份。</p>' : '') + (l.map(([r, i], j) => `<details class="rnd" data-i="${i}" ${(keep ? was.has(i) : j >= from) ? 'open' : ''}><summary><b>${r.n ? `第 ${r.n} 轮` : '开局'}</b><em>${digest(r)}</em></summary><div></div></details>`).join('') || '<p>还没有记录。</p>');
     for (const d of $('lp').querySelectorAll('details.rnd')) { if (d.open) fill(d); d.ontoggle = () => { if (d.open) fill(d); }; } box0.scrollTop = keep ? top : 1e6; };
   const pk = $('lt').querySelector('.pk'), open = v => { $('lw').hidden = !v; pk.classList.toggle('open', v); }, name = () => { pk.firstChild.textContent = nm(); for (const b of $('lw').children) b.setAttribute('aria-pressed', G.ps[b.dataset.i] === who); };
   bindTabs('lt', () => go()); for (const b of $('lt').children) { const f = b.onclick; b.onclick = e => { const k = b.dataset.t, again = k === cur; cur = k; if (!again) f(e); open(k === 'who' && (e.target.closest('.pk') || again) && $('lw').hidden); }; } // 点名字，或再点一次这一页，展开角色
   for (const b of $('lw').children) b.onclick = () => { who = G.ps[b.dataset.i]; name(); open(false); go(); };
-  /* 走势图：停在一列上看这个回合的概要，点一下跳过去 */
-  const sc = $('ln').querySelector('.lsc'), lg = $('ln').querySelector('.lgd'); if (sc) { const key = lg.innerHTML; sc.scrollLeft = 1e6;
-    sc.onpointermove = e => { const a = e.target.closest?.('.at'); if (a) lg.textContent = a.dataset.say; }; sc.onpointerleave = () => { lg.innerHTML = key; };
-    sc.onclick = e => { const a = e.target.closest('.at'); if (!a) return; lg.textContent = a.dataset.say; if (cur !== 'all') { cur = 'all'; for (const x of $('lt').children) x.setAttribute('aria-selected', x.dataset.t === 'all'); go(); } const d = [...$('lp').querySelectorAll('details.rnd')].find(d => R[d.dataset.i].n === +a.dataset.r); if (!d) return; d.open = true; fill(d); const s = d.querySelector(`[data-no="${a.dataset.no}"]`); if (!s) return; box0.scrollTop += s.getBoundingClientRect().top - box0.querySelector('.shd').getBoundingClientRect().bottom - 8; s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit'); }; }
+  /* 走势图：点一列看那个回合的经过，点人名只看这个人打了谁、被谁打 */
+  const look = () => { const r = R.find(r => r.turns.some(t => t.id === pick)), t = r && r.turns.find(t => t.id === pick); for (const x of $('lp').querySelectorAll('.at')) x.classList.toggle('sel', +x.dataset.id === pick); $('ld').innerHTML = t ? `${on() && !G.over ? '<p class="spoil">下面会露出电脑的手牌和身份。</p>' : ''}<p class="ldh">${r.n ? `第 ${r.n} 轮` : '开局'}<em>点图上的一列，换一个回合看</em></p>${body(r, t)}` : ''; };
+  const map = x => { const old = $('lp').querySelector('.lsc'), left = x && old ? old.scrollLeft : 1e6, c = chart(R, foc); $('lp').innerHTML = c ? `<div id="ln">${c}</div><div id="ld"></div>` : '<p>还没有人行动过。</p>'; if (!c) return; const sc = $('lp').querySelector('.lsc'); sc.scrollLeft = left; if (!x) box0.scrollTop = 0; if (pick === null) pick = +[...sc.querySelectorAll('.at')].pop().dataset.id; look();
+    sc.onclick = e => { const a = e.target.closest('.at'); if (a) { pick = +a.dataset.id; look(); } }; for (const b of $('lp').querySelectorAll('.lnm button')) b.onclick = () => { foc = foc === +b.dataset.i ? null : +b.dataset.i; map(true); }; if ($('lall')) $('lall').onclick = () => { foc = null; map(true); }; };
   const q = $('lq'), qs = () => q.setAttribute('aria-pressed', on()); q.onclick = () => { if (!any) { q.innerHTML = G.notes || G.over ? '还没有电脑的决定' : '打完这局才能看'; return; } whyG = on() ? null : G; qs(); go(true); }; qs();
   name(); go();
 }
