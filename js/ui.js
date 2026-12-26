@@ -122,9 +122,17 @@ function reveal(role, n) {
 let fac = '', word = '';
 const FACS = Object.keys(FAC).filter(f => HERO_IDS.some(id => HEROES[id].fac === f)), hits = () => all ? HERO_IDS.filter(id => { const h = HEROES[id]; return (!fac || h.fac === fac) && (!word || (h.n + h.title + h.skills.map(s => s.n + s.d).join('')).includes(word)); }) : deal.opts[0];
 function browse() {
-  all = true; show('pick'); $('pick').className = 'screen lib'; if (!HEROES[sel1]) sel1 = HERO_IDS[0]; $('pickT').textContent = '全部角色'; $('setup').textContent = `${HERO_IDS.length} 名`;
+  all = true; show('pick'); $('pick').className = 'screen lib'; if (!HEROES[sel1]) sel1 = HERO_IDS[0]; $('pickT').textContent = '全部角色'; $('setup').innerHTML = `${HERO_IDS.length} 名<button id="btnParade">看展览</button>`; $('btnParade').onclick = parade;
   $('facs').innerHTML = ['', ...FACS].map(f => `<button data-f="${f}" class="${f === fac ? 'on' : ''}" aria-pressed="${f === fac}"${f ? ` style="--f:${FAC[f]}"` : ''}>${f ? `<b>${f}</b>` : '全部'}<em>${f ? HERO_IDS.filter(id => HEROES[id].fac === f).length : HERO_IDS.length}</em></button>`).join('');
   for (const b of $('facs').children) b.onclick = () => { fac = b.dataset.f; browse(); }; grid(); info();
+}
+/* 人物展览：先放展览，点空白处退出，下面就是角色列表。内容在 show.js，点进来才取 */
+let paradeP = null, paradeOff = false;
+const soon = h => `<span class="soon" style="background-image:url(${ART.src('w-' + PLACES[h.at].art)})"><b>待加入游戏</b></span>`; // 还没做进游戏的人，立绘的位置
+const paraded = () => paradeP ||= lore().then(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = $('parade-js').href; s.onload = ok; s.onerror = no; document.head.append(s); })).catch(e => { paradeP = null; throw e; });
+function parade() {
+  const box = $('parade'); SND.init(); paradeOff = false; box.innerHTML = ''; box.hidden = false; box.onclick = () => { paradeOff = true; box.hidden = true; };
+  paraded().then(() => { if (!paradeOff) CD.SHOW.play(box, {HEROES, FAC, ART, SND, PLACES, soon, read: id => tale(id), reading: () => !$('modal').hidden}); }, () => { box.hidden = true; });
 }
 function grid() {
   const l = hits(); $('heroes').innerHTML = (l.map(id => { const h = HEROES[id]; return `<button class="hero ${id === sel1 ? 'on' : ''}" data-id="${id}" aria-label="${h.n}" aria-pressed="${id === sel1}" style="--f:${FAC[h.fac]}">${ART.thumb(id)}${faceHTML(h)}</button>`; }).join('') || '<p class="none">没有符合的角色，换个字试试。</p>') + (all || l.length > 3 ? '' : l.map(id => `<div class="cmp" data-c="${id}">${HEROES[id].skills.map(k => `<div><b>${k.n}</b>${skHTML(k.d)}</div>`).join('')}</div>`).join('')); for (const x of $('heroes').querySelectorAll('.cmp')) x.onclick = () => { choose(x.dataset.c); SND.play('pick'); VO.enter(x.dataset.c); }; $('heroes').scrollTop = 0;
@@ -142,8 +150,8 @@ function info() {
 /* 读故事：左边立绘，右边正文，长短都行，正文自己滚动。给了 list 就能前后翻 */
 function tale(id, list = [id]) {
   if (!TALES) { lore().then(() => tale(id, list), () => {}); return; }
-  const h = HEROES[id], i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length], many = list.length > 1, P = PLACES[TALES[id].at], [m, say] = HEARTS[TALES[id].heart], nav = (k, d, s) => `<button id="${k}" class="nv" aria-label="${d < 0 ? '上' : '下'}一名：${HEROES[to(d)].n}">${s}</button>`;
-  modal(`<div class="read" tabindex="-1"><div class="pic" style="--f:${FAC[h.fac]}">${ART.full(id)}<span class="fac">${h.fac}</span>${many ? nav('tp', -1, `<i>‹</i>${HEROES[to(-1)].n}`) + nav('tn', 1, `${HEROES[to(1)].n}<i>›</i>`) : ''}</div><article><header><h2>${h.n}</h2><em>${h.title}</em></header><q>${h.line}</q>${paras(TALES[id].past)}<footer class="home" style="background-image:url(${ART.src('w-' + P.art)})"><span><em>住在</em><b>${P.n}</b></span><span>${heartIc(m)}<span><em>平时的心思</em><b>${say}</b></span></span></footer></article></div><button data-x class="cls" aria-label="关闭">×</button>`, 'reader');
+  const h = HEROES[id] || CD.SHOW.GUESTS[id], T = TALES[id] || h, i = list.indexOf(id), to = d => list[(i + d + list.length) % list.length], many = list.length > 1, P = PLACES[T.at], [m, say] = HEARTS[T.heart], nav = (k, d, s) => `<button id="${k}" class="nv" aria-label="${d < 0 ? '上' : '下'}一名：${HEROES[to(d)].n}">${s}</button>`;
+  modal(`<div class="read" tabindex="-1"><div class="pic" style="--f:${FAC[h.fac]}">${HEROES[id] ? ART.full(id) : soon(h)}<span class="fac">${h.fac}</span>${many ? nav('tp', -1, `<i>‹</i>${HEROES[to(-1)].n}`) + nav('tn', 1, `${HEROES[to(1)].n}<i>›</i>`) : ''}</div><article><header><h2>${h.n}</h2><em>${h.title}</em></header><q>${h.line}</q>${paras(T.past)}<footer class="home" style="background-image:url(${ART.src('w-' + P.art)})"><span><em>住在</em><b>${P.n}</b></span><span>${heartIc(m)}<span><em>平时的心思</em><b>${say}</b></span></span></footer></article></div><button data-x class="cls" aria-label="关闭">×</button>`, 'reader');
   if (many) { $('tp').onclick = () => tale(to(-1), list); $('tn').onclick = () => tale(to(1), list); ART.load([to(-1), to(1)].map(x => 'f-' + x)); }
   const el = $('sheet').querySelector(matchMedia('(max-width:820px)').matches ? '.read' : 'article'), more = () => el.classList.toggle('end', el.scrollTop + el.clientHeight > el.scrollHeight - 8); el.onscroll = more; more();
 }
@@ -183,7 +191,7 @@ const WORLD = {
 };
 $('btnWorld').onclick = () => world('map'); $('btnOut').onclick = () => { if (cameFrom === 'pick') browse(); else home(); };
 $('find').oninput = () => { word = $('find').value.trim(); grid(); };
-$('btnPick').onclick = () => { SND.init(); draft(); }; $('btnHeroes').onclick = browse; $('btnBack').onclick = home;
+$('btnPick').onclick = () => { SND.init(); draft(); }; $('btnHeroes').onclick = () => { browse(); parade(); }; $('btnBack').onclick = home;
 $('btnRules').onclick = rules; $('btnHelp').onclick = rules; $('btnCards').onclick = cards;
 
 /* ---------- 弹层 ---------- */
