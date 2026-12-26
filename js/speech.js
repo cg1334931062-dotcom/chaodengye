@@ -40,6 +40,7 @@ function score(e, me) {
     case 'heal': if (down.has(p.i) && p.hp > 0) { down.delete(p.i); return [3, [c('saved')]]; } return rest('heal' + p.i, 15) ? [1, [c('heal')]] : null;
     case 'shield': return quiet(p, '月盈') ? [3, [skillLine('月盈')]] : rest('shield' + p.i, 15) ? [1, [c('shield')]] : null;
     case 'block': return act && act.k === 'hit' && quiet(p, '风来') ? [3, [skillLine('风来')]] : null;
+    case 'virtual': act = {k: e.k, p}; return null;
     case 'discard': return e.ph !== 'drop' && quiet(p, '一念') ? [3, ['lugeng/' + own('一念')[1] + '-1']] : null;
     case 'mark': return p && e.over ? [1, [c('flip')]] : null;
     case 'lost': return [2, [c(e.k)]];

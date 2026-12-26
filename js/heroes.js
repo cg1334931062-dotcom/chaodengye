@@ -27,7 +27,7 @@ mark('joy', {say: v => '“忘忧”：' + v.map(c => `【${KINDS[c.k].n}】${SU
 
 add('axu', '阿絮', '巷口风筝匠', '法', '003', 3, '线在我手里，风在天上。', [
   {id: 'wind', n: '微笑', tag: '锁定技', d: '锁定技，当你造成或受到伤害后，你获得1枚“风”（至多2枚）。其他角色计算与你的距离+X（X为“风”数）。回合开始时，你移去所有“风”。',
-    onDeal(G, p) { cap(p, 'wind', 2); }, onDamaged(G, p) { cap(p, 'wind', 2); }, far: (G, p) => p.v.wind || 0, turnStart(G, p) { p.v.wind = 0; }, badge: p => p.v.wind ? ['风', p.v.wind] : null},
+    async onDeal(G, p) { if ((p.v.wind || 0) >= 2) return; cap(p, 'wind', 2); await G.note(p, '微笑', '获得 1 枚“风”'); }, async onDamaged(G, p) { await this.onDeal(G, p); }, far: (G, p) => p.v.wind || 0, turnStart(G, p) { p.v.wind = 0; }, badge: p => p.v.wind ? ['风', p.v.wind] : null},
   {id: 'reel', n: '绽放', tag: '主动', d: '出牌阶段限一次，你可以将一张红色手牌当无距离限制的【突袭】使用。若此【突袭】未造成伤害，结算结束后，你获得此牌。',
     act: {why: (G, p) => p.t.reel ? USED : (p.t.hits || 0) >= G.hitLimit(p) ? G.whyHit(p) : '没有红色手牌', can: (G, p) => !p.t.reel && (p.t.hits || 0) < G.hitLimit(p) && p.hand.some(red), cards: {min: 1, max: 1, f: (G, p, c) => red(c)}, targets: {min: 1, max: (G, p) => 1 + G.sum(p, 'hitTargets'), f: (G, p, t) => t !== p && G.can(p, t)},
       async run(G, p, cs, ts) { p.t.reel = 1; await G.skill(p, '绽放', '', ts); await G.use(p, cs[0], ts, {as: 'hit', keep: r => r && !r.some(Boolean)}); },
@@ -36,7 +36,7 @@ add('axu', '阿絮', '巷口风筝匠', '法', '003', 3, '线在我手里，风�
 
 add('ali', '阿璃', '寒夜琉璃匠', '法', '014', 2, '碎了也好看，才是好琉璃。', [
   {id: 'blow', n: '月盈', tag: '触发', d: '游戏开始时，你获得1点护盾值。弃牌阶段结束时，你可以获得X点护盾值（X为你于此阶段弃置的牌数），护盾值至多补至存活角色数的一半（向上取整）。',
-    start(G, p) { p.shield++; }, async afterDiscard(G, p, n) { if (n) await G.addShield(p, n, Math.max(p.shield, Math.ceil(G.alive().length / 2))); }},
+    start(G, p) { p.shield++; }, async afterDiscard(G, p, n) { const m = Math.ceil(G.alive().length / 2); if (!n || p.shield >= m) return; await G.note(p, '月盈', '获得护盾'); await G.addShield(p, n, m); }},
   {id: 'shard', n: '月芒', tag: '主动', d: '出牌阶段限一次，你可以失去X点护盾值，视为对你攻击范围内的X名其他角色使用一张【突袭】（无次数限制）。',
     act: {why: (G, p) => p.t.shard ? USED : '没有护盾', can: (G, p) => !p.t.shard && p.shield > 0, targets: {min: 1, max: (G, p) => p.shield, f: (G, p, t) => G.can(p, t) && G.inR(p, t)},
       async run(G, p, cs, ts) { p.t.shard = 1; p.shield -= ts.length; await G.skill(p, '月芒', `失去 ${ts.length} 点护盾`, ts); await G.attack(p, ts); },
@@ -121,7 +121,7 @@ add('keyuan', '柯远', '远海图师', '射', '044', 4, '图上没画的地方�
 const sunOk = (p, t) => !(p.v.sun || []).includes(t.i);
 add('feizhan', '飞盏', '半空之盏', '射', '045', 3, '看好了，它会自己回来。', [
   {id: 'throw', n: '馀晖', tag: '触发', d: '游戏开始时，你废除武器栏。你可以将一张武器牌当【突袭】使用或打出。你以此法使用或打出【突袭】后，或你使用的【突袭】造成伤害后，你于武器栏上放置1枚“日”标记。你每有1枚“日”标记，攻击范围便+1。',
-    start(G, p) { p.ban.w = 1; }, as: (G, p, c) => KINDS[c.k].slot === 'w' ? 'hit' : null, onUse(G, p, c, k) { if (KINDS[c.k].slot === 'w' && k === 'hit') p.v.reach = (p.v.reach || 0) + 1; }, onHit(G, p) { p.v.reach = (p.v.reach || 0) + 1; }, range: (G, p) => p.v.reach || 0, badge: p => ['日', p.v.reach || 0]},
+    start(G, p) { p.ban.w = 1; }, as: (G, p, c) => KINDS[c.k].slot === 'w' ? 'hit' : null, onUse(G, p, c, k) { if (KINDS[c.k].slot === 'w' && k === 'hit') p.v.reach = (p.v.reach || 0) + 1; }, async onHit(G, p) { p.v.reach = (p.v.reach || 0) + 1; await G.note(p, '馀晖', '放置 1 枚“日”'); }, range: (G, p) => p.v.reach || 0, badge: p => ['日', p.v.reach || 0]},
   {id: 'freeze', n: '灼日', tag: '主动', d: '出牌阶段，你可以令一名其他角色进行判定，若判定牌的点数与你的攻击范围之和不小于13，其翻面（每名角色限一次）。',
     act: {why: (G, p) => '这一局已经对每个人都用过', can: (G, p) => G.others(p).some(t => sunOk(p, t)), targets: {min: 1, max: 1, f: (G, p, t) => t !== p && G.can(p, t) && sunOk(p, t)},
       async run(G, p, cs, ts) { const t = ts[0]; (p.v.sun = p.v.sun || []).push(t.i); await G.skill(p, '灼日', '', ts); G.harm(p, t, .8); if (await G.spared(t, p, '灼日')) return; const c = await G.flip(t, '灼日'); if (G.over) return; const x = c.h + G.range(p); G.log(`点数 ${CD.rank(c.h)} 加攻击范围 ${G.range(p)} 等于 ${x}${x >= 13 ? '' : '，没有效果'}`); if (x >= 13) await G.turnOver(t); },
@@ -173,7 +173,7 @@ add('leidatong', '雷大筒', '满城烟火', '战', '049', 5, '捂耳朵。', [
 
 add('lugeng', '陆更', '守夜更夫', '战', '005', 4, '灯灭一盏，就再点一盏。', [
   {id: 'duo', n: '一念', tag: '锁定技', d: '锁定技，游戏开始时，你获得2枚“光”和1枚“暗”。你每造成1点伤害，将1枚“光”转化为“暗”；你每于弃牌阶段外弃置一张牌，将1枚“暗”转化为“光”。',
-    start(G, p) { p.v.light = 2; p.v.dark = 1; }, onDeal(G, p, t, n) { const k = Math.min(n, p.v.light); p.v.light -= k; p.v.dark += k; }, onDiscard(G, p, n) { const k = Math.min(n, p.v.dark); p.v.dark -= k; p.v.light += k; }, badge: p => [`光${p.v.light ?? 0}`, `暗${p.v.dark ?? 0}`]},
+    start(G, p) { p.v.light = 2; p.v.dark = 1; }, async onDeal(G, p, t, n) { const k = Math.min(n, p.v.light); p.v.light -= k; p.v.dark += k; if (k) await G.note(p, '一念', `${k} 枚“光”转化为“暗”`); }, async onDiscard(G, p, n) { const k = Math.min(n, p.v.dark); p.v.dark -= k; p.v.light += k; if (k) await G.note(p, '一念', `${k} 枚“暗”转化为“光”`); }, badge: p => [`光${p.v.light ?? 0}`, `暗${p.v.dark ?? 0}`]},
   {id: 'form', n: '神魔', tag: '锁定技', d: '锁定技，出牌阶段开始时，若你的“光”数大于“暗”数，你获得〖辉耀〗，否则你获得〖暗影〗，均持续至此阶段结束。',
     async playStart(G, p) { if (p.v.light > p.v.dark) { p.t.glow = p.v.light - 1; p.t.far = 1; await G.skill(p, '神魔', '获得〖辉耀〗'); } else { p.t.shade = p.v.dark; await G.skill(p, '神魔', '获得〖暗影〗'); } }},
   {id: 'glow', n: '辉耀', tag: '衍生技', d: '锁定技，你使用【突袭】无距离限制且可以多使用X张【突袭】（X为你获得此技能时的“光”数−1）。', moreHit: (G, p) => p.t.glow || 0},
@@ -185,7 +185,7 @@ add('lugeng', '陆更', '守夜更夫', '战', '005', 4, '灯灭一盏，就再�
 
 add('shenxian', '沈线', '牵丝傀儡师', '法', '010', 3, '受伤的是它，疼的是我。', [
   {id: 'bare', n: '雌雄', tag: '锁定技', d: '锁定技，若你的武器栏未被废除且为空，你视为装备【双股刃】。你与其他角色视为异性。',
-    range: (G, p) => p.eq.w || p.ban.w ? 0 : 1, noEquip: (G, p, c) => KINDS[c.k].slot === 'w', allSex: () => true, async onAim(G, p, t) { if (!p.eq.w && !p.ban.w) await G.twinAsk(p, t); }},
+    range: (G, p) => p.eq.w || p.ban.w ? 0 : 1, noEquip: (G, p, c) => KINDS[c.k].slot === 'w', allSex: () => true, async onAim(G, p, t) { if (p.eq.w || p.ban.w) return; await G.note(p, '雌雄', '视为装备【双股刃】', [t]); await G.twinAsk(p, t); }},
   {id: 'twin', n: '比翼', tag: '触发', d: '出牌阶段限一次，当你使用【突袭】或普通锦囊牌（【借桨】除外）指定唯一目标后，你可以弃置一张与此牌颜色不同的手牌，为此牌额外指定一个目标。',
     async extra(G, p, k, c, ts) { if (p.t.twin || G.cur !== p || k === 'borrow') return; const good = /dig|lantern|market|salve/.test(k), l = p.hand.filter(x => red(x) !== red(c)), o = (k === 'dig' || k === 'market' ? any(G, p) : G.spec(p, c, k).list).filter(t => t !== ts[0]); if (!l.length || !o.length) return;
       const pick = l => good ? l.filter(t => G.att(p, t) <= -.8)[0] : G.foes(p, l)[0], d = await G.respond(p, `「比翼」：弃置一张${red(c) ? '黑' : '红'}色手牌，为【${KINDS[k].n}】额外指定一个目标？`, x => l.includes(x), l => { const x = G.cheap(p, l)[0]; return G.val(p, x) < 5.3 && pick(o) ? x : null; }); if (!d) return;
@@ -228,7 +228,7 @@ add('luoqi', '骆七', '夜市庄家', '法', '029', 3, '下注前，先看看�
 
 add('songxiao', '宋箫', '潮上箫声', '法', '030', 3, '一曲吹完，船也该到岸了。', [
   {id: 'note', n: '惊鸿', tag: '触发', d: '当你使用或打出的牌结算结束后，进入弃牌堆前，你可以将之置于角色牌上，称为“音”（至多四张）。',
-    async keepCard(G, p, c) { p.v.yin = p.v.yin || []; if (p.v.yin.length >= 4 || !await G.yes(p, `「惊鸿」：将${G.cn(c)}作为“音”？（已有 ${p.v.yin.length} 张：${p.v.yin.map(x => SUITS[x.s]).join('') || '无'}）`, () => !p.v.yin.some(x => x.s === c.s) || p.v.yin.length < 2)) return; p.v.yin.push(c); G.log(`${G.nm(p)}将${G.cn(c)}作为“音”`); return true; }, badge: p => p.v.yin?.length ? ['音', p.v.yin.map(c => SUITS[c.s]).join('')] : null, stash: p => ['音', p.v.yin, true]},
+    async keepCard(G, p, c) { p.v.yin = p.v.yin || []; if (p.v.yin.length >= 4 || !await G.yes(p, `「惊鸿」：将${G.cn(c)}作为“音”？（已有 ${p.v.yin.length} 张：${p.v.yin.map(x => SUITS[x.s]).join('') || '无'}）`, () => !p.v.yin.some(x => x.s === c.s) || p.v.yin.length < 2)) return; p.v.yin.push(c); G.log(`${G.nm(p)}将${G.cn(c)}作为“音”`); await G.note(p, '惊鸿', '收为“音”', [], c); return true; }, badge: p => p.v.yin?.length ? ['音', p.v.yin.map(c => SUITS[c.s]).join('')] : null, stash: p => ['音', p.v.yin, true]},
   {id: 'elegy', n: '长恨', tag: '主动', d: '出牌阶段限一次，你可以移去一至三张花色各不相同的“音”，选择一项（X为你移去的“音”数）：\n①视为对至多X名其他角色使用一张【鼓噪】；\n②视为对至多X名角色使用一张【放灯】。此牌结算结束后，若有其他角色因此回复过体力，你将角色牌翻面。\n若你以此法移去了三张“音”，你摸一张牌。',
     act: {why: (G, p) => p.t.elegy ? USED : '还没有“音”', can: (G, p) => !p.t.elegy && p.v.yin?.length > 0,
       async run(G, p) { const me = G.att, hurt = () => G.alive().filter(t => t.hp < t.max && (t === p || G.can(p, t))), uniq = [...new Map(p.v.yin.map(c => [c.s, c])).values()], cs = [];

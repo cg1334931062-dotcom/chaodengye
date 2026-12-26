@@ -364,7 +364,7 @@ function start(heroId) {
 /* 摆好桌子：seat 是自己的座位，永远画在下方，其他人按行动顺序排 */
 function table(g, seat) {
   const n = g.ps.length; G = g; me = g.ps[seat]; auto = skipAll = false; req = null; feed = []; guess = {}; window.__G = g; ART.load(g.ps.map(p => 'h-' + hd(p).id)); VO.reset(); VO.ready(g.ps.map(p => p === me && p.veil ? p.veil.id : p.h.id)); if (!g.round) VO.enter((me.veil || me.h).id);
-  show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; judging = null; heldBy = new Map(); $('hand').innerHTML = ''; now = base = null; arrows = new Map(); cardEl = new Map(); from = null;
+  show('game'); setBtns(); $('played').innerHTML = ''; $('lines').innerHTML = ''; judging = null; heldBy = new Map(); $('hand').innerHTML = ''; now = base = lastSk = null; outer = []; arrows = new Map(); cardEl = new Map(); from = null;
   $('seats').innerHTML = ''; $('me').innerHTML = ''; seats = g.ps.map((p, i) => { const at = (i - seat + n) % n, el = document.createElement('div'); el.className = 'seat'; el.dataset.p = i; el.tabIndex = 0; el.setAttribute('role', 'button');
     el.innerHTML = `<div class="fl"><div class="por"></div><div class="bk"></div><div class="wx"><i class="fog"></i><i class="famine"></i><i class="storm"></i></div></div>${ROPE}<div class="jz"></div><button class="role" data-r="${i}" aria-label="身份标记"></button><div class="tags"></div><div class="eqs"></div><div class="nm"><div class="n1"><b></b><span class="hc"></span></div><div class="n2"><span class="pips"></span><span class="far"></span></div></div>`;
     if (at) { const [x, y] = POS[n - 1][at - 1]; el.style.left = x + '%'; el.style.top = y + '%'; el.style.gridArea = CELL[n - 1][at - 1]; if (x > 70) el.classList.add('r'); $('seats').append(el); } else $('me').append(el);
@@ -381,7 +381,7 @@ const TONE = {hit: 'harm', duel: 'harm', blaze: 'harm', borrow: 'harm', din: 'ha
 const tone = k => TONE[k] || 'gold';
 const T = CD.PACE;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, pace = () => Math.min(1, rate());
-let now = null, base = null, arrows = new Map(), cardEl = new Map(), from = null; // now：台面上正在结算的一步；from：自己刚打出的牌原来的位置
+let now = null, base = null, outer = [], lastSk = null, arrows = new Map(), cardEl = new Map(), from = null; // now：台面上正在结算的一步；base：正在结算的那张牌，被技能打断后要回到它；outer：外面几层的 base；lastSk：刚发动的技能，视为使用的牌要标上它；from：自己刚打出的牌原来的位置
 const who = p => `<b>${p === me ? '你' : p.n}</b>`, many = ts => ts.length > 3 ? `<b>${ts.length} 人</b>` : ts.map(who).join('、'), kn = k => `【${KINDS[k].n}】`;
 const box = el => el.getBoundingClientRect(), seatBox = p => box(seats[p.i]);
 
@@ -392,14 +392,18 @@ async function onEv(e) {
   if (skipAll) return; stale(); const g = G; let ms = T[e.t] || 0;
   if (e.t === 'round') sky(Math.min(.55, g.round / 24));
   SND.ev(e, me, from2(e.from || e.p), opt.speed === 2); VO.ev(e, me, from2(e.from || e.p), opt.speed === 2);
-  if (e.t === 'turn') { act(null); base = null; if (e.p === me) { ms = T.mine; banner(`${fc(me)}你的回合`); } }
-  else if (e.t === 'use' && e.resp) { ms = T.resp; reply(e.p, e.c, e.kind); }
+  if (e.t === 'open' || e.t === 'virtual') outer.push(base); if (e.t === 'shut') base = outer.pop() || null; if (e.t === 'idle' && now) now.cast = false;
+  if (e.t === 'turn') { act(null); base = lastSk = null; outer = []; if (e.p === me) { ms = T.mine; banner(`${fc(me)}你的回合`); } }
+  else if (e.t === 'use' && e.resp) { ms = T.resp; back(); reply(e.p, e.c, e.kind, '打出', e.by); }
   else if (e.t === 'use') {
-    const ts = e.ts.filter(t => t !== e.p), K = KINDS[e.kind]; if (!ts.length) ms = T.solo;
-    act({src: e.p, c: e.c, ts, tone: tone(e.kind), head: `${who(e.p)}${ts.length ? ` 对 ${many(ts)}` : ''} ${K.type === 'e' ? '装备' : '使用'}${e.kind !== e.c.k ? `${kn(e.c.k)}当` : ''}${kn(e.kind)}`}); if (e.kind !== 'soup') base = now; // 救人的暖汤不算，救完还要回到原来那张牌
+    const ts = e.ts.filter(t => t !== e.p), K = KINDS[e.kind], by = e.by || (now && now.cast && now.src === e.p ? now.word : ''); if (!ts.length) ms = T.solo;
+    act({src: e.p, c: e.c, by, ts, tone: tone(e.kind), head: `${who(e.p)}${ts.length ? ` 对 ${many(ts)}` : ''} ${K.type === 'e' ? '装备' : '使用'}${e.kind !== e.c.k ? `${kn(e.c.k)}当` : ''}${kn(e.kind)}`}); if (e.kind !== 'soup') base = now; // 救人的暖汤不算，救完还要回到原来那张牌
   }
-  else if (e.t === 'skill') { const ts = e.ts.filter(t => t !== e.p); act({src: e.p, word: e.n, ts, tone: 'gold', head: `${who(e.p)}${ts.length ? ` 对 ${many(ts)}` : ''} 发动「${e.n}」`}); }
-  else if (e.t === 'debut') { ms = T.skill; ART.load(['h-' + e.p.h.id, 'f-' + e.p.h.id]); act({src: e.p, word: '登场', ts: [], tone: 'gold', head: `${who(e.p)} 登场`}); }
+  else if (e.t === 'cast' || e.t === 'skill' || e.t === 'note') { // cast：刚点下技能，还在选牌选人；skill：选完了；note：自己起作用的技能
+    const ts = (e.ts || []).filter(t => t !== e.p), cast = e.t === 'cast' || e.t === 'skill' && !!now && now.cast && now.src === e.p; if (e.t !== 'note') lastSk = {p: e.p, n: e.n};
+    act({src: e.p, word: e.n, sk: true, cast, c2: e.c, ts, tone: 'gold', head: `${who(e.p)}${ts.length ? ` 对 ${many(ts)}` : ''} ${e.t === 'note' ? '' : '发动'}「${e.n}」${e.txt ? `<small>${e.txt}</small>` : ''}`}); }
+  else if (e.t === 'virtual') { const ts = e.ts.filter(t => t !== e.p), n = lastSk && lastSk.p === e.p ? lastSk.n : ''; act({src: e.p, word: n, sk: !!n, cast: !!now && now.cast && now.src === e.p, v: e.k, ts, tone: tone(e.k), head: `${who(e.p)}${ts.length ? ` 对 ${many(ts)}` : ''} 使用${kn(e.k)}`}); base = now; }
+  else if (e.t === 'debut') { ms = T.skill; ART.load(['h-' + e.p.h.id, 'f-' + e.p.h.id]); act({src: e.p, word: '登场', sk: true, ts: [], tone: 'gold', head: `${who(e.p)} 登场`}); }
   else if (e.t === 'mark' && e.over !== undefined) { ms = T.over; pop(e.p, e.over ? '翻面' : e.p === g.cur && !g.ph ? '跳过回合' : '翻回正面', 'gold'); }
   else if (e.t === 'mark' && seats[e.p.i].classList.contains('link') !== e.p.link) { ms = T.link; pop(e.p, e.p.link ? '横置' : '重置', 'gold'); }
   else if (e.t === 'scout') { chip(e.to, e.yes ? '是熄灯客' : '不是熄灯客', e.yes ? 'harm' : 'help'); banner(`<span>${fc(e.to)}${e.to === me ? '你' : e.to.n}</span><span>${e.yes ? '是' : '不是'}${mark('snuff')}${ROLES.snuff.n}</span>`); }
@@ -411,7 +415,7 @@ async function onEv(e) {
   else if (e.t === 'bane') act({src: e.p, c: e.c, ts: [], tone: 'harm', head: `${who(e.p)} 的${kn(e.c.k)}发作`});
   else if (e.t === 'show') { if (now && now.av.has(e.p)) reply(e.p, e.c, null, '亮出'); else act({src: e.p, c: e.c, ts: [], tone: 'gold', head: `${who(e.p)} 亮出一张手牌`}); }
   else if (e.t === 'contest') { act({src: e.p, c: e.a, c2: e.b, ts: [e.q], tone: 'gold', head: `${who(e.p)} 与 ${who(e.q)} 拼点`}); chip(e.p, e.r > 0 ? '赢' : e.r < 0 ? '输' : '平', e.r > 0 ? 'help' : 'harm'); chip(e.q, e.r < 0 ? '赢' : e.r > 0 ? '输' : '平', e.r < 0 ? 'help' : 'harm'); }
-  else if (e.t === 'dmg') { if (e.via) { act({src: e.via, ts: [e.p], tone: 'harm', word: '连缆', head: `伤害沿${kn('cable')}传到 ${who(e.p)}`}); } else if (!e.lose && base && base.src === e.src && base.ts.includes(e.p)) back(); if (!now || !now.av.has(e.p)) { const s = e.src && e.src !== e.p ? e.src : null; act({src: s || e.p, ts: s ? [e.p] : [], tone: 'harm', word: '伤害', head: s ? `${who(s)} 对 ${who(e.p)} 造成伤害` : `${who(e.p)} ${e.lose ? '失去体力' : '受到伤害'}`}); } hurt(e.p); pop(e.p, '-' + e.n, 'harm'); }
+  else if (e.t === 'dmg') { if (e.via) { act({src: e.via, ts: [e.p], tone: 'harm', word: '连缆', head: `伤害沿${kn('cable')}传到 ${who(e.p)}`}); } else if (e.card && base && base.av.has(e.p)) back(); if (!now || !now.av.has(e.p)) { const s = e.src && e.src !== e.p ? e.src : null; act({src: s || e.p, ts: s ? [e.p] : [], tone: 'harm', word: '伤害', head: s ? `${who(s)} 对 ${who(e.p)} 造成伤害` : `${who(e.p)} ${e.lose ? '失去体力' : '受到伤害'}`}); } hurt(e.p); pop(e.p, '-' + e.n, 'harm'); }
   else if (e.t === 'heal') pop(e.p, '+' + e.n, 'help'); else if (e.t === 'shield') pop(e.p, '护盾 +' + e.n, 'help'); else if (e.t === 'block') pop(e.p, '无效', 'gold'); else if (e.t === 'miss') pop(e.p, '闪开', 'gold');
   else if (e.t === 'pool') { back(); if (now) { now.pool = e.cs.map(c => ({c, p: null})); now.head = `${who(now.src)} 使用${kn('market')}，每人拿一张`; act(now, true); } }
   else if (e.t === 'take') { back(); const i = now && now.pool ? now.pool.findIndex(x => x.c === e.c) : -1; if (i >= 0) { now.pool[i].p = e.p; const el = $('played').querySelectorAll('.pc')[i]; el.outerHTML = pcell(now.pool[i]); fly(cardHTML(e.c), box($('played').querySelectorAll('.pc')[i]), seatBox(e.p)); } if (!e.left) ms += 900; }
@@ -432,14 +436,19 @@ const avatar = p => `<span class="av" data-i="${p.i}" style="--f:${FAC[hd(p).fac
 const pcell = x => `<span class="pc${x.p ? ' got' : ''}${x.p === me ? ' mine' : ''}">${cardHTML(x.c)}${x.p ? `<em>${fc(x.p)}${x.p === me ? '你' : x.p.n}</em>` : '<em></em>'}</span>`;
 /* 手机屏幕矮时，台面剩的高度放不下这一行，就整行缩小，不让操作区切掉 */
 function fit() { const w = $('played').querySelector('.rw'); if (!w) return; w.style.zoom = ''; if (innerWidth > 820) return; const r = box(w), k = (box($('stage')).bottom - 3 - r.top) / r.height; if (k < 1) w.style.zoom = Math.max(.5, k).toFixed(3); }
+/* 技能牌：立绘、技能名，装备给的技能换成那件装备 */
+const skCard = a => { const k = KN[a.word], s = SN[a.word] || SN[a.word.split('·')[0]]; return `<span class="av skc${a.word.length > 3 ? ' ln' : ''}" data-i="${a.src.i}"${k ? ` data-k="${k}"` : s ? ` data-s="${s}"` : ''} style="--f:${FAC[hd(a.src).fac]}"><span class="sp">${k ? ART.icon(k) : ART.portrait(hd(a.src).id)}</span><b>${a.word}</b></span>`; };
+/* 视为使用的牌：没有花色点数 */
+const vCard = k => `<div class="card vt ${KINDS[k].type}" data-k="${k}"><span class="c1">视为</span>${ART.icon(k)}<span class="cn">${KINDS[k].n}</span></div>`;
+const byTag = n => n ? `<span class="by">${n}</span>` : '', played = (c, n) => cardHTML(c).replace(/<\/div>$/, byTag(n) + '</div>');
 function act(a, again) {
   const el = $('played'); if (!a) { now = null; el.innerHTML = ''; return; }
   now = a; a.ph = G.ph; a.turn = G.turnNo; a.ch = new Map(); a.id = (act.n = (act.n || 0) + 1);
-  el.innerHTML = `<p class="hl ${a.tone}">${a.head}</p><div class="rw${a.ts.length > 4 ? ' lots' : ''}${a.pool ? ' pool' : ''}">${avatar(a.src)}${a.c ? cardHTML(a.c) : `<span class="plq"${SN[a.word] ? ` data-s="${SN[a.word]}"` : ''} style="--f:${FAC[a.src.h.fac]}">${a.word}</span>`}${a.pool ? `<span class="pcs">${a.pool.map(pcell).join('')}</span>` : ''}${a.ts.length && !a.pool ? `<svg class="to ${a.tone}" viewBox="0 0 26 20" aria-hidden="true"><path d="M1 7h13V1l11 9-11 9v-6H1z"/></svg>` : ''}${a.c2 ? cardHTML(a.c2) : ''}<span class="avs">${a.pool ? '' : a.ts.map(avatar).join('')}</span><span class="rs"></span></div>`;
+  el.innerHTML = `<p class="hl ${a.tone}">${a.head}</p><div class="rw${a.ts.length > 4 ? ' lots' : ''}${a.pool ? ' pool' : ''}">${a.sk ? skCard(a) : avatar(a.src)}${a.c ? played(a.c, a.by) : a.v ? vCard(a.v) : a.sk ? '' : `<span class="plq" style="--f:${FAC[a.src.h.fac]}">${a.word}</span>`}${a.pool ? `<span class="pcs">${a.pool.map(pcell).join('')}</span>` : ''}${a.ts.length && !a.pool ? `<svg class="to ${a.tone}" viewBox="0 0 26 20" aria-hidden="true"><path d="M1 7h13V1l11 9-11 9v-6H1z"/></svg>` : ''}${a.c2 ? cardHTML(a.c2) : ''}<span class="avs">${a.pool ? '' : a.ts.map(avatar).join('')}</span><span class="rs"></span></div>`;
   fit(); a.av = new Map([...el.querySelectorAll('.av')].map(x => [G.ps[x.dataset.i], x]));
   if (again) return; const c = el.querySelectorAll('.card'); if (a.deck && c[1]) enter(c[1], box($('clock'))); /* 要判的牌已经摆着，只有翻开的那张飞进来 */ else { if (c[0]) enter(c[0], a.deck ? box($('clock')) : a.src === me && from ? from : seatBox(a.src)); if (c[1]) enter(c[1], seatBox(a.ts[0])); } from = null;
 }
-function reply(p, c, kind, verb = '打出') { const r = $('played').querySelector('.rs'); if (!r) return; r.innerHTML = `${cardHTML(c)}<em>${p === me ? '你' : p.n}${verb}${kind && kind !== c.k ? '，当' + kn(kind) : ''}</em>`; enter(r.firstChild, p === me && from ? from : seatBox(p)); from = null; chip(p, verb, 'gold'); }
+function reply(p, c, kind, verb = '打出', by = '') { const r = $('played').querySelector('.rs'); if (!r) return; r.innerHTML = `${played(c, by)}<em>${p === me ? '你' : p.n}${verb}${kind && kind !== c.k ? '，当' + kn(kind) : ''}</em>`; enter(r.firstChild, p === me && from ? from : seatBox(p)); from = null; chip(p, verb, 'gold'); }
 function chip(p, s, c) { const a = now && now.av.get(p); if (!a) return; now.ch.set(p, [s, c]); let x = a.querySelector('i'); if (!x) a.append(x = document.createElement('i')); x.textContent = s; x.className = ''; void x.offsetWidth; x.className = 'go1 ' + c; }
 function pop(p, s, c) { chip(p, s, c); const d = document.createElement('div'); d.className = 'pop ' + c + (c === 'harm' && s.length > 2 && s[0] !== '-' ? ' wd' : ''); d.textContent = s; seats[p.i].append(d); setTimeout(() => d.remove(), 1100); }
 function hurt(p) { const e = seats[p.i]; e.classList.remove('hurt'); void e.offsetWidth; e.classList.add('hurt'); }
